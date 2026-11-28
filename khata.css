@@ -2225,6 +2225,15 @@ html[data-theme="dark"] .dir-tfoot-val.is-zero .dir-bal-tag {
 .khata-dir-print-signatures {
   display: none !important;
 }
+#btn-new-khata-dir {
+  padding: 6px 14px;
+  font-size: 0.9rem;
+}
+@media screen {
+  .khata-print-period-block {
+    visibility: hidden;
+  }
+}
 
 /* ==========================================================================
    10. PRINT MODE (@media print) — OFFICIAL BANK STATEMENT & VOUCHER DOSSIER

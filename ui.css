@@ -6350,6 +6350,36 @@ html[data-theme="dark"] body.app-shell .more-menu .font-tools button#font-larger
   color: #ffffff;
 }
 
+.audit-quick-controls .diff-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-end;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  letter-spacing: 0.2px;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.14);
+}
+.audit-quick-controls .diff-badge[hidden] {
+  display: none !important;
+}
+html[data-theme="dark"] .audit-quick-controls .diff-badge.success {
+  background: linear-gradient(135deg, #059669 0%, #047857 100%) !important;
+  color: #ffffff !important;
+  border: 1px solid #34d399;
+  box-shadow: 0 0 14px rgba(16, 185, 129, 0.3);
+}
+html[data-theme="dark"] .audit-quick-controls .diff-badge.warning {
+  background: linear-gradient(135deg, #d97706 0%, #b45309 100%) !important;
+  color: #ffffff !important;
+  border: 1px solid #fbbf24;
+  box-shadow: 0 0 14px rgba(245, 158, 11, 0.32);
+}
+
 /* Dark Mode Overrides */
 html[data-theme="dark"] .register-audit-card {
   background: linear-gradient(180deg, #13241b 0%, #0d1a14 100%);
@@ -10615,6 +10645,399 @@ html[data-theme="dark"] .party-date-dialog .btn-party-reset:hover {
     background: #11231b !important;
     border: 1px solid rgba(52, 211, 153, 0.22) !important;
     color: #b7e4cc !important;
+  }
+
+  /* =========================================================================
+     REGISTER FULL-SPACE MODE: Scroll-Away Top Menu + Sticky Party Names Bar
+     + Manual Hide / Unhide Toggle (#toggle-top-nav-btn)
+     ========================================================================= */
+  html body.app-shell:has(#register-page:not([hidden])) > .top-nav,
+  html[data-theme="dark"] body.app-shell:has(#register-page:not([hidden])) > .top-nav {
+    position: relative !important;
+    top: auto !important;
+  }
+
+  html body.app-shell:has(#register-page:not([hidden])).top-nav-pinned > .top-nav,
+  html[data-theme="dark"] body.app-shell:has(#register-page:not([hidden])).top-nav-pinned > .top-nav {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    z-index: 60 !important;
+  }
+
+  html body.app-shell:has(#register-page:not([hidden])).top-nav-hidden > .top-nav,
+  html body.app-shell:has(#register-page:not([hidden])).top-nav-hidden > .range-drawer {
+    display: none !important;
+  }
+
+  html body.app-shell #register-page .party-tabs-bar {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 45 !important;
+  }
+
+  html body.app-shell:has(#register-page:not([hidden])).top-nav-pinned #register-page .party-tabs-bar {
+    top: var(--pinned-nav-h, 0px) !important;
+  }
+
+  html body.app-shell:has(#register-page:not([hidden])).top-nav-hidden #register-page {
+    margin-top: 6px !important;
+  }
+
+  html body.app-shell .party-tabs-bar .tab-menu-toggle-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 12px !important;
+    min-height: 36px;
+    border-radius: 10px !important;
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    white-space: nowrap;
+    background: #f0fdf4 !important;
+    color: #065f46 !important;
+    border: 1px solid #86efac !important;
+    cursor: pointer;
+  }
+
+  html body.app-shell .party-tabs-bar .tab-menu-toggle-btn:hover {
+    background: #dcfce7 !important;
+    border-color: #34d399 !important;
+  }
+
+  html body.app-shell .party-tabs-bar .tab-menu-toggle-btn.is-nav-hidden {
+    background: linear-gradient(135deg, #059669 0%, #047857 100%) !important;
+    color: #ffffff !important;
+    border-color: #047857 !important;
+    box-shadow: 0 3px 10px rgba(5, 150, 105, 0.28) !important;
+  }
+
+  html[data-theme="dark"] body.app-shell .party-tabs-bar .tab-menu-toggle-btn {
+    background: #142b21 !important;
+    color: #a7f3d0 !important;
+    border: 1px solid rgba(52, 211, 153, 0.35) !important;
+  }
+
+  html[data-theme="dark"] body.app-shell .party-tabs-bar .tab-menu-toggle-btn:hover {
+    background: #19382b !important;
+    border-color: rgba(52, 211, 153, 0.6) !important;
+    color: #ecfdf5 !important;
+  }
+
+  html[data-theme="dark"] body.app-shell .party-tabs-bar .tab-menu-toggle-btn.is-nav-hidden {
+    background: linear-gradient(135deg, #059669 0%, #047857 100%) !important;
+    color: #ffffff !important;
+    border-color: #34d399 !important;
+    box-shadow: 0 0 14px rgba(16, 185, 129, 0.35) !important;
+  }
+
+  html body.app-shell #party-tabs-bar #quick-print-party-btn,
+  html[data-theme="dark"] body.app-shell #party-tabs-bar #quick-print-party-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 14px !important;
+    min-height: 36px;
+    border-radius: 10px !important;
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    white-space: nowrap;
+    background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%) !important;
+    color: #ffffff !important;
+    border: 1px solid #1e40af !important;
+    box-shadow: 0 3px 10px rgba(37, 99, 235, 0.36) !important;
+    cursor: pointer;
+  }
+
+  html body.app-shell #party-tabs-bar #quick-print-party-btn:hover,
+  html[data-theme="dark"] body.app-shell #party-tabs-bar #quick-print-party-btn:hover {
+    background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%) !important;
+    border-color: #60a5fa !important;
+    box-shadow: 0 5px 14px rgba(37, 99, 235, 0.5) !important;
+  }
+
+  /* =========================================================================
+     PARTY REORDERING: Drag & Drop Tabs + Manage Parties Reorder Controls
+     ========================================================================= */
+  html body.app-shell .party-tab[draggable="true"] {
+    cursor: grab;
+  }
+  html body.app-shell .party-tab.is-dragging {
+    opacity: 0.45 !important;
+    cursor: grabbing !important;
+  }
+  html body.app-shell .party-tab.drag-over {
+    outline: 2px dashed #10b981 !important;
+    outline-offset: 2px;
+    transform: scale(1.03);
+  }
+  html body.app-shell .party-reorder-btns {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  html body.app-shell .party-pos-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 26px;
+    height: 26px;
+    padding: 0 6px;
+    border-radius: 7px;
+    font: 700 11px/1 Arial, sans-serif;
+    background: #ecfdf5;
+    color: #065f46;
+    border: 1px solid #a7f3d0;
+  }
+  html body.app-shell .party-move-btn {
+    padding: 3px 8px !important;
+    min-height: 28px !important;
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    border-radius: 7px !important;
+    background: #f8fafc !important;
+    color: #1e293b !important;
+    border: 1px solid #cbd5e1 !important;
+  }
+  html body.app-shell .party-move-btn:hover:not(:disabled) {
+    background: #ecfdf5 !important;
+    border-color: #34d399 !important;
+    color: #065f46 !important;
+  }
+  html body.app-shell .party-move-btn.party-move-top {
+    background: #fefce8 !important;
+    color: #854d0e !important;
+    border-color: #fde047 !important;
+  }
+  html body.app-shell .party-move-btn.party-move-top:hover:not(:disabled) {
+    background: #fef08a !important;
+    border-color: #eab308 !important;
+  }
+  html[data-theme="dark"] body.app-shell .party-pos-badge {
+    background: #143225 !important;
+    color: #6ee7b7 !important;
+    border-color: rgba(52, 211, 153, 0.35) !important;
+  }
+  html[data-theme="dark"] body.app-shell .party-move-btn {
+    background: #14271f !important;
+    color: #d1fae5 !important;
+    border-color: rgba(52, 211, 153, 0.28) !important;
+  }
+  html[data-theme="dark"] body.app-shell .party-move-btn:hover:not(:disabled) {
+    background: #1b3b2e !important;
+    border-color: rgba(52, 211, 153, 0.6) !important;
+  }
+  html[data-theme="dark"] body.app-shell .party-move-btn.party-move-top {
+    background: rgba(234, 179, 8, 0.16) !important;
+    color: #fde68a !important;
+    border-color: rgba(250, 204, 21, 0.4) !important;
+  }
+
+  /* Crisp Contrast for Duplicate Warning Summary */
+  html body.app-shell #duplicate-warning .warning-details summary,
+  html body.app-shell #duplicate-warning #duplicate-warning-text {
+    color: #78350f !important;
+    font-weight: 700;
+  }
+  html[data-theme="dark"] body.app-shell #duplicate-warning .warning-details summary,
+  html[data-theme="dark"] body.app-shell #duplicate-warning #duplicate-warning-text {
+    color: #fde68a !important;
+  }
+
+  /* =========================================================================
+     MOVE ENTRY TO ANOTHER PARTY (⇄ button + dialog)
+     ========================================================================= */
+  html body.app-shell .paper th.col-receipt {
+    width: 8.6% !important;
+    min-width: 96px;
+  }
+  html body.app-shell #rows td.col-receipt {
+    padding: 3px 4px !important;
+    text-align: center;
+    vertical-align: middle;
+  }
+  html body.app-shell .row-action-btns {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    width: 100%;
+    max-width: 100%;
+  }
+  html body.app-shell #rows td.col-receipt .receipt-btn {
+    min-height: 28px !important;
+    padding: 2px 8px !important;
+    font-size: 11px !important;
+    line-height: 1.4 !important;
+    flex-shrink: 0;
+  }
+  html body.app-shell #rows td.col-receipt .move-party-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px !important;
+    min-width: 28px !important;
+    height: 28px !important;
+    min-height: 28px !important;
+    padding: 0 !important;
+    border-radius: 7px !important;
+    font-size: 13px !important;
+    font-weight: 800 !important;
+    background: #fefce8 !important;
+    color: #92400e !important;
+    border: 1px solid #fcd34d !important;
+    cursor: pointer;
+    flex-shrink: 0;
+    position: relative;
+    z-index: 3;
+  }
+  html body.app-shell .move-party-btn:hover:not(:disabled) {
+    background: #fef08a !important;
+    border-color: #f59e0b !important;
+  }
+  html[data-theme="dark"] body.app-shell .move-party-btn {
+    background: rgba(245, 158, 11, 0.16) !important;
+    color: #fde68a !important;
+    border-color: rgba(251, 191, 36, 0.42) !important;
+  }
+  html[data-theme="dark"] body.app-shell .move-party-btn:hover:not(:disabled) {
+    background: rgba(245, 158, 11, 0.28) !important;
+    border-color: #fbbf24 !important;
+  }
+  dialog.move-party-dialog {
+    width: min(460px, 92vw);
+    border-radius: 16px;
+    padding: 0;
+    border: 1px solid #cde0d4;
+    box-shadow: 0 24px 60px rgba(10, 42, 30, 0.28);
+  }
+  dialog.move-party-dialog .move-party-preview {
+    margin: 14px 18px 10px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: #f4faf6;
+    border: 1px solid #d4e8dc;
+    font-size: 12.5px;
+    line-height: 1.9;
+    color: #163c2d;
+  }
+  dialog.move-party-dialog form {
+    padding: 6px 18px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  dialog.move-party-dialog .move-party-label {
+    font-size: 13px;
+    font-weight: 700;
+  }
+  dialog.move-party-dialog .move-party-select {
+    width: 100%;
+    padding: 8px 12px;
+    border-radius: 10px;
+    border: 1px solid #bcd4c6;
+    font-size: 13.5px;
+    font-weight: 600;
+  }
+  dialog.move-party-dialog .move-party-warn {
+    margin: 0;
+    padding: 8px 12px;
+    border-radius: 9px;
+    background: #fffbeb;
+    border: 1px solid #fcd34d;
+    color: #92400e;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  dialog.move-party-dialog .move-party-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 6px;
+  }
+  html[data-theme="dark"] dialog.move-party-dialog {
+    background: #0d1f18 !important;
+    color: #e6f6ee !important;
+    border-color: rgba(52, 211, 153, 0.32) !important;
+  }
+  html[data-theme="dark"] dialog.move-party-dialog .move-party-preview {
+    background: #12281f !important;
+    border-color: rgba(52, 211, 153, 0.25) !important;
+    color: #d1fae5 !important;
+  }
+  html[data-theme="dark"] dialog.move-party-dialog .move-party-select {
+    background: #142c22 !important;
+    color: #f0fdf4 !important;
+    border-color: rgba(52, 211, 153, 0.35) !important;
+  }
+  html[data-theme="dark"] dialog.move-party-dialog .move-party-warn {
+    background: rgba(245, 158, 11, 0.16) !important;
+    border-color: rgba(251, 191, 36, 0.4) !important;
+    color: #fde68a !important;
+  }
+
+  /* Inline Serial Number Input Right Beside Active Party Name (.head-party) */
+  html body.app-shell #register-page .head-party {
+    align-items: center !important;
+    gap: 10px !important;
+  }
+  html body.app-shell #register-page .head-party .party-inline-serial {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 6px;
+    height: 34px !important;
+    padding: 0 10px !important;
+    border-radius: 10px !important;
+    background: #f0fdf4 !important;
+    border: 1px solid #86efac !important;
+    color: #065f46 !important;
+    font-size: 12px !important;
+    font-weight: 700 !important;
+  }
+  html body.app-shell #register-page .head-party .party-inline-serial label {
+    color: #065f46 !important;
+    font-weight: 700 !important;
+    white-space: nowrap;
+  }
+  html body.app-shell #register-page .head-party .party-inline-serial #start-serial {
+    width: 58px !important;
+    height: 24px !important;
+    padding: 0 6px !important;
+    border-radius: 6px !important;
+    border: 1px solid #a7f3d0 !important;
+    background: #ffffff !important;
+    color: #0f2920 !important;
+    font-weight: 800 !important;
+    text-align: center !important;
+  }
+  html[data-theme="dark"] body.app-shell #register-page .head-party .party-inline-serial {
+    background: #132920 !important;
+    border-color: rgba(52, 211, 153, 0.38) !important;
+    color: #a7f3d0 !important;
+  }
+  html[data-theme="dark"] body.app-shell #register-page .head-party .party-inline-serial label {
+    color: #a7f3d0 !important;
+  }
+  html[data-theme="dark"] body.app-shell #register-page .head-party .party-inline-serial #start-serial {
+    background: #0c1c15 !important;
+    border-color: rgba(52, 211, 153, 0.45) !important;
+    color: #f0fdf4 !important;
+  }
+
+  /* =========================================================================
+     UNIVERSAL ZERO-LAG PERFORMANCE (Light + Dark Mode)
+     Disable GPU-heavy backdrop-filter on large surfaces & isolate row layout
+     ========================================================================= */
+  html body.app-shell :is(.top-nav, .party-tabs-bar, .paper, .journal-card, .khata-card, .register-audit-card, .register-summary, .cash-summary) {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  html body.app-shell #rows > tr,
+  html body.app-shell #journal-rows > tr,
+  html body.app-shell #khata-rows > tr {
+    contain: layout style;
   }
 }
 

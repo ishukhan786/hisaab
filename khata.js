@@ -298,13 +298,7 @@
       return dateStr;
     }
 
-    // Inject invalid input styling once
-    if (!document.getElementById('khata-injected-styles')) {
-      const style = document.createElement('style');
-      style.id = 'khata-injected-styles';
-      style.textContent = 'input.is-invalid { outline: 2px solid #dc2626 !important; background-color: #fef2f2 !important; }';
-      document.head.append(style);
-    }
+    // Invalid input styling is defined in khata.css (CSP-compliant, zero inline <style>)
 
     let activeKhataId = (() => {
       try { return localStorage.getItem('hisaab-active-khata-id') || null; } catch (_) { return null; }

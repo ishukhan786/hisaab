@@ -3,6 +3,14 @@ const path = require('path');
 const fs = require('fs/promises');
 const { randomUUID } = require('crypto');
 
+// Global main-process stability guards: log unexpected errors instead of silent crashes
+process.on('uncaughtException', err => {
+  console.error('[Hisaab Main] Uncaught exception:', err && err.stack ? err.stack : err);
+});
+process.on('unhandledRejection', reason => {
+  console.error('[Hisaab Main] Unhandled rejection:', reason && reason.stack ? reason.stack : reason);
+});
+
 // P6: Only set App User Model ID on Windows platform
 if (process.platform === 'win32') {
   app.setAppUserModelId('com.ishtiaquddin.hisaab');
@@ -581,6 +589,28 @@ function createWindow() {
       cancelId: 0
     });
     if (choice === 0) event.preventDefault();
+  });
+
+  // Crash resilience: gracefully recover renderer without losing saved SQLite data
+  mainWindow.webContents.on('render-process-gone', (_event, details) => {
+    if (details?.reason === 'clean-exit') return;
+    console.error('[Hisaab] Renderer process exited unexpectedly:', details?.reason);
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      dialog.showMessageBox(mainWindow, {
+        type: 'warning',
+        title: 'حساب — خودکار بحالی',
+        message: 'ایپ کا صفحہ اچانک بند ہو گیا تھا۔ آپ کا تمام محفوظ ڈیٹا SQLite ڈیٹا بیس میں محفوظ ہے؛ صفحہ اب دوبارہ لوڈ ہو رہا ہے۔',
+        buttons: ['دوبارہ لوڈ کریں']
+      }).then(() => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.loadFile(path.join(__dirname, 'index.html'));
+        }
+      }).catch(() => {});
+    }
+  });
+
+  mainWindow.on('unresponsive', () => {
+    console.warn('[Hisaab] Main window became unresponsive.');
   });
 
   mainWindow.webContents.on('context-menu', (event, params) => {

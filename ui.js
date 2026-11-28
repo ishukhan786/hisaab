@@ -151,6 +151,9 @@
   first.append(...[document.querySelector('.brand-mini'),document.querySelector('.workspace-nav'),document.querySelector('#theme-toggle'),document.querySelector('#backup-error-pill'),document.querySelector('#save-state')].filter(Boolean));
   tools.append(document.querySelector('.top-nav-start'),document.querySelector('.top-nav-center'),document.querySelector('.top-nav-end'));
   header.append(first,tools);
+  const serialField=document.querySelector('.top-serial-field');
+  const headParty=document.querySelector('#register-page .head-party');
+  if(serialField&&headParty){serialField.classList.add('no-print','party-inline-serial');headParty.append(serialField);}
   const summaryBtn=document.getElementById('summary-open');
   const moreMenu=document.querySelector('.more-menu');
   if(summaryBtn&&moreMenu)summaryBtn.after(moreMenu);
@@ -523,4 +526,147 @@
       showToast('Excel ایکسپورٹ ڈائیلاگ کھل گیا', 'info', 2000);
     });
   }
+})();
+
+/* Register Top Menu Auto-Scroll Hide & Manual Hide/Unhide Toggle (Zero Page Jump) */
+(() => {
+  const STORAGE_KEY = 'hisaab-topnav-hidden-v1';
+  const btn = document.getElementById('toggle-top-nav-btn');
+  const topNav = document.querySelector('header.top-nav');
+  const registerPage = document.getElementById('register-page');
+  if (!btn || !topNav || !registerPage) return;
+
+  let manualHidden = false;
+  try { manualHidden = localStorage.getItem(STORAGE_KEY) === '1'; } catch (_) {}
+  let scrolledPast = false;
+  let pinnedOverlay = false;
+  let lastScrollY = window.scrollY || 0;
+  let rafPending = false;
+
+  function updatePinnedHeight() {
+    if (pinnedOverlay) {
+      const h = topNav.offsetHeight || 110;
+      document.documentElement.style.setProperty('--pinned-nav-h', h + 'px');
+    } else {
+      document.documentElement.style.removeProperty('--pinned-nav-h');
+    }
+  }
+
+  function syncUI() {
+    document.body.classList.toggle('top-nav-hidden', manualHidden);
+    document.body.classList.toggle('top-nav-pinned', !manualHidden && pinnedOverlay);
+    updatePinnedHeight();
+    const isMenuVisible = !manualHidden && (!scrolledPast || pinnedOverlay);
+    btn.classList.toggle('is-nav-hidden', !isMenuVisible);
+    btn.setAttribute('aria-pressed', String(!isMenuVisible));
+    btn.textContent = isMenuVisible ? '🔼 مینو چھپائیں' : '🔽 مینو دکھائیں';
+    btn.title = isMenuVisible
+      ? 'اوپر والا مینو بار چھپائیں (Alt+M)'
+      : 'اوپر والا مینو بار واپس دکھائیں (Alt+M)';
+  }
+
+  function setManualHidden(next) {
+    manualHidden = Boolean(next);
+    if (manualHidden) pinnedOverlay = false;
+    try { localStorage.setItem(STORAGE_KEY, manualHidden ? '1' : '0'); } catch (_) {}
+    syncUI();
+  }
+
+  function checkScroll() {
+    rafPending = false;
+    if (registerPage.hidden) return;
+    const curY = window.scrollY || 0;
+    const threshold = Math.max(48, (topNav.offsetHeight || 96) - 12);
+    const nextScrolled = curY > threshold;
+    let changed = false;
+
+    // Scrolling down hides any open pinned overlay automatically
+    if (pinnedOverlay && curY > lastScrollY + 12) {
+      pinnedOverlay = false;
+      changed = true;
+    }
+
+    // Returning from scrolled-down area back to the very top auto-unhides the menu
+    if (lastScrollY > 60 && curY <= 8) {
+      if (manualHidden) {
+        manualHidden = false;
+        try { localStorage.setItem(STORAGE_KEY, '0'); } catch (_) {}
+        changed = true;
+      }
+      if (pinnedOverlay) {
+        pinnedOverlay = false;
+        changed = true;
+      }
+    }
+
+    if (!nextScrolled && pinnedOverlay) {
+      pinnedOverlay = false;
+      changed = true;
+    }
+
+    if (nextScrolled !== scrolledPast) {
+      scrolledPast = nextScrolled;
+      changed = true;
+    }
+
+    lastScrollY = curY;
+
+    if (changed) {
+      syncUI();
+    } else if (pinnedOverlay) {
+      updatePinnedHeight();
+    }
+  }
+
+  btn.addEventListener('click', () => {
+    const isMenuVisible = !manualHidden && (!scrolledPast || pinnedOverlay);
+    if (isMenuVisible) {
+      if (scrolledPast && pinnedOverlay) {
+        pinnedOverlay = false;
+        syncUI();
+      } else {
+        setManualHidden(true);
+      }
+      return;
+    }
+    // Unhide menu WITHOUT scrolling the page up or down
+    manualHidden = false;
+    try { localStorage.setItem(STORAGE_KEY, '0'); } catch (_) {}
+    if (window.scrollY > 48) {
+      scrolledPast = true;
+      pinnedOverlay = true;
+    } else {
+      scrolledPast = false;
+      pinnedOverlay = false;
+    }
+    syncUI();
+  });
+
+  window.addEventListener('scroll', () => {
+    if (!rafPending) {
+      rafPending = true;
+      requestAnimationFrame(checkScroll);
+    }
+  }, { passive: true });
+
+  window.addEventListener('resize', () => {
+    if (pinnedOverlay) updatePinnedHeight();
+  });
+
+  window.addEventListener('keydown', e => {
+    if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'm' || e.key === 'M')) {
+      if (registerPage.hidden) return;
+      e.preventDefault();
+      btn.click();
+    }
+  });
+
+  const quickPrintPartyBtn = document.getElementById('quick-print-party-btn');
+  if (quickPrintPartyBtn) {
+    quickPrintPartyBtn.addEventListener('click', () => {
+      document.getElementById('print')?.click();
+    });
+  }
+
+  syncUI();
 })();

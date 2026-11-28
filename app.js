@@ -70,18 +70,56 @@
   function currencyText(rows) { const currencies = [...new Set(rows.map(r => partyCurrency(r.branch)))]; const { sums, invalid } = currencyTotals(rows); return (currencies.length ? currencies : ['pkr']).map(c => (currencies.length > 1 ? c.toUpperCase() + ': ' : '') + (invalid.has(c) ? 'رقم درست کریں' : formatted(sums[c]))).join('\n'); }
   const activeCurrency = () => selectedBranch.startsWith('b:') ? partyCurrency(selectedBranch.slice(2)) : 'pkr';
   let storageBlocked = false, selectedBranch = '', pendingBranchRow = null;
+  function activeSerialContext() {
+    const branchKey = selectedBranch.startsWith('b:') ? selectedBranch.slice(2) : (selectedBranch === '__unassigned' ? '__unassigned' : '__all');
+    const isAllDates = Boolean($('all-dates')?.checked);
+    const fromVal = $('date-from')?.value || '';
+    const toVal = $('date-to')?.value || '';
+    const refDate = (fromVal || toVal)
+      ? (dateValid(fromVal) ? fromVal : (dateValid(toVal) ? toVal : (state.date || today())))
+      : (dateValid(state.date) ? state.date : today());
+    const ym = refDate.slice(0, 7);
+    let priorInMonth = 0;
+    if (!isAllDates && ym.length === 7) {
+      for (let i = 0, len = state.rows.length; i < len; i++) {
+        const r = state.rows[i];
+        if (!populated(r) || !branchMatch(r)) continue;
+        if (r.entryDate && r.entryDate.slice(0, 7) === ym && r.entryDate < refDate) {
+          priorInMonth++;
+        }
+      }
+    }
+    return { branchKey, refDate, ym, isAllDates, priorInMonth };
+  }
   function activeStartSerial() {
     if (!state.partySerials) state.partySerials = Object.create(null);
-    if (selectedBranch.startsWith('b:')) { const name = selectedBranch.slice(2); return Number.isInteger(state.partySerials[name]) && state.partySerials[name] > 0 ? state.partySerials[name] : 1; }
-    if (selectedBranch === '__unassigned') return Number.isInteger(state.partySerials.__unassigned) && state.partySerials.__unassigned > 0 ? state.partySerials.__unassigned : 1;
-    return Number(state.startSerial) || 1;
+    const { branchKey, refDate, ym, isAllDates, priorInMonth } = activeSerialContext();
+    const dateOverrideKey = `${branchKey}@${refDate}`;
+    if (!isAllDates && Number.isInteger(state.partySerials[dateOverrideKey]) && state.partySerials[dateOverrideKey] > 0) {
+      return state.partySerials[dateOverrideKey];
+    }
+    const monthBaseKey = `${branchKey}@${ym}`;
+    const monthBase = Number.isInteger(state.partySerials[monthBaseKey]) && state.partySerials[monthBaseKey] > 0
+      ? state.partySerials[monthBaseKey]
+      : 1;
+    return isAllDates ? 1 : (monthBase + priorInMonth);
   }
   function setActiveStartSerial(val) {
-    const n = (!isNaN(val) && val > 0) ? val : 1;
+    const n = (!isNaN(val) && val > 0) ? Math.floor(val) : 1;
     if (!state.partySerials) state.partySerials = Object.create(null);
-    if (selectedBranch.startsWith('b:')) state.partySerials[selectedBranch.slice(2)] = n;
-    else if (selectedBranch === '__unassigned') state.partySerials.__unassigned = n;
-    else state.startSerial = n;
+    const { branchKey, refDate, ym, isAllDates, priorInMonth } = activeSerialContext();
+    const dateOverrideKey = `${branchKey}@${refDate}`;
+    const monthBaseKey = `${branchKey}@${ym}`;
+    if (isAllDates) {
+      state.startSerial = n;
+      return n;
+    }
+    if (n > priorInMonth) {
+      delete state.partySerials[dateOverrideKey];
+      state.partySerials[monthBaseKey] = n - priorInMonth;
+    } else {
+      state.partySerials[dateOverrideKey] = n;
+    }
     return n;
   }
   const rowNodes = new Map();
@@ -119,8 +157,15 @@
     const startSerial = Number.isInteger(source.startSerial) && source.startSerial > 0 ? source.startSerial : 1;
     const partySerials = Object.create(null);
     if (source.partySerials && typeof source.partySerials === 'object') {
-      for (const name of registry) { if (Object.hasOwn(source.partySerials, name) && Number.isInteger(source.partySerials[name]) && source.partySerials[name] > 0) partySerials[name] = source.partySerials[name]; }
-      if (Object.hasOwn(source.partySerials, '__unassigned') && Number.isInteger(source.partySerials.__unassigned) && source.partySerials.__unassigned > 0) partySerials.__unassigned = source.partySerials.__unassigned;
+      const regSet = new Set(registry);
+      for (const [k, v] of Object.entries(source.partySerials)) {
+        if (!Number.isInteger(v) || v <= 0) continue;
+        const atIdx = k.lastIndexOf('@');
+        const baseName = atIdx > 0 ? k.slice(0, atIdx) : k;
+        if (baseName === '__unassigned' || baseName === '__all' || regSet.has(baseName)) {
+          partySerials[k] = v;
+        }
+      }
     }
     const partyCurrencies = Object.create(null); for (const name of registry) { const raw = source.partyCurrencies; if (raw && Object.hasOwn(raw, name)) { if (!['pkr', 'afn'].includes(raw[name])) throw Error('Invalid currency'); partyCurrencies[name] = raw[name]; } }
     const partyDateFilters = Object.create(null);
@@ -298,7 +343,7 @@
       saveDebounceTimer = null;
       const ok = persist();
       if (ok) { scheduleDiskSync(); scheduleAutoBackup(); }
-    }, 180);
+    }, 450);
     return true;
   }
   retrySave.onclick = () => { if (storageReadFailed) location.reload(); else flushSave(); };
@@ -367,14 +412,13 @@
     return result;
   };
   function makeOption(value, label) { const option = document.createElement('option'); option.value = value; option.textContent = label; return option; }
-  function branchOptions(select, value, filter = false) { select.replaceChildren(...(filter ? [makeOption('__unassigned', 'بغیر پارٹی')] : [makeOption('', 'بغیر پارٹی')]), ...state.branches.slice().sort((a, b) => a.localeCompare(b, 'ur')).map(n => makeOption(filter ? 'b:' + n : n, n))); if (!filter) select.append(makeOption('__new_party__', '＋ نئی پارٹی')); select.value = value; }
+  function branchOptions(select, value, filter = false) { select.replaceChildren(...(filter ? [makeOption('__unassigned', 'بغیر پارٹی')] : [makeOption('', 'بغیر پارٹی')]), ...state.branches.map(n => makeOption(filter ? 'b:' + n : n, n))); if (!filter) select.append(makeOption('__new_party__', '＋ نئی پارٹی')); select.value = value; }
   function ensureActiveParty() {
     const branches = state.branches || [];
     const hasBranch = selectedBranch && selectedBranch.startsWith('b:') && branches.includes(selectedBranch.slice(2));
     if (hasBranch || selectedBranch === '__unassigned') return;
-    const sorted = branches.slice().sort((a, b) => a.localeCompare(b, 'ur'));
-    if (sorted.length > 0) {
-      selectedBranch = 'b:' + sorted[0];
+    if (branches.length > 0) {
+      selectedBranch = 'b:' + branches[0];
     } else {
       // Keep the register on the unified view when no party exists.
       // "بغیر پارٹی" is a real filter for rows explicitly saved without a party;
@@ -732,6 +776,19 @@
     return { allCount, unassignedCount, byBranch };
   }
 
+  let draggedPartyName = null;
+  function moveParty(name, targetIndex) {
+    const from = state.branches.indexOf(name);
+    if (from < 0) return;
+    const to = Math.max(0, Math.min(state.branches.length - 1, targetIndex));
+    if (from === to) return;
+    state.branches.splice(from, 1);
+    state.branches.splice(to, 0, name);
+    save();
+    updateBranches();
+    if ($('branch-dialog')?.open) renderBranchList();
+  }
+
   /* FIX-37: renderPartyTabs uses textContent DOM nodes without innerHTML */
   function renderPartyTabs() {
     const container = $('party-tabs');
@@ -740,13 +797,44 @@
     container.replaceChildren();
 
     const { unassignedCount, byBranch } = partyDateCounts();
-    const sorted = state.branches.slice().sort((a, b) => a.localeCompare(b, 'ur'));
-    for (const name of sorted) {
+    const ordered = state.branches;
+    for (const name of ordered) {
       const tab = document.createElement('button'); tab.type = 'button'; const isSel = selectedBranch === 'b:' + name; tab.className = 'party-tab' + (isSel ? ' active' : ''); tab.role = 'tab'; tab.setAttribute('aria-selected', isSel ? 'true' : 'false');
+      tab.draggable = true;
+      tab.dataset.partyName = name;
+      tab.title = 'کلک کر کے کھولیں — ترتیب بدلنے کے لیے ڈریگ کریں';
       const count = byBranch.get(name) || 0;
       const isAfn = partyCurrency(name) === 'afn';
       const title = document.createElement('span'); title.textContent = '🏢 ' + name; tab.append(title); if (isAfn) { const tag = document.createElement('span'); tag.className = 'tab-curr-tag'; tag.textContent = 'افغانی'; tab.append(tag); } const badge = document.createElement('span'); badge.className = 'tab-badge'; badge.textContent = count; tab.append(badge);
       tab.onclick = () => selectPartyTab('b:' + name);
+      tab.addEventListener('dragstart', e => {
+        draggedPartyName = name;
+        tab.classList.add('is-dragging');
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', name);
+        }
+      });
+      tab.addEventListener('dragover', e => {
+        if (!draggedPartyName || draggedPartyName === name) return;
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+        tab.classList.add('drag-over');
+      });
+      tab.addEventListener('dragleave', () => tab.classList.remove('drag-over'));
+      tab.addEventListener('drop', e => {
+        e.preventDefault();
+        tab.classList.remove('drag-over');
+        const src = draggedPartyName || e.dataTransfer?.getData('text/plain');
+        if (src && src !== name) {
+          const targetIdx = state.branches.indexOf(name);
+          if (targetIdx >= 0) moveParty(src, targetIdx);
+        }
+      });
+      tab.addEventListener('dragend', () => {
+        draggedPartyName = null;
+        container.querySelectorAll('.party-tab').forEach(t => t.classList.remove('is-dragging', 'drag-over'));
+      });
       container.append(tab);
     }
     if (unassignedCount > 0 || selectedBranch === '__unassigned') {
@@ -776,18 +864,18 @@
     const container = $('party-tabs');
     if (!container) return;
 
-    const sorted = state.branches.slice().sort((a, b) => a.localeCompare(b, 'ur'));
+    const ordered = state.branches;
     const { unassignedCount, byBranch } = partyDateCounts();
     const hasUnassigned = unassignedCount > 0 || selectedBranch === '__unassigned';
-    const expectedCount = sorted.length + (hasUnassigned ? 1 : 0);
+    const expectedCount = ordered.length + (hasUnassigned ? 1 : 0);
     if (container.children.length !== expectedCount) { renderPartyTabs(); return; }
     Array.from(container.children).forEach((tab, i) => {
-      let tabVal = i < sorted.length ? 'b:' + sorted[i] : '__unassigned';
+      let tabVal = i < ordered.length ? 'b:' + ordered[i] : '__unassigned';
       const isSel = selectedBranch === tabVal;
       tab.classList.toggle('active', isSel);
       tab.setAttribute('aria-selected', isSel ? 'true' : 'false');
       const badge = tab.querySelector('.tab-badge');
-      if (badge) badge.textContent = i < sorted.length ? (byBranch.get(sorted[i]) || 0) : unassignedCount;
+      if (badge) badge.textContent = i < ordered.length ? (byBranch.get(ordered[i]) || 0) : unassignedCount;
     });
     updatePartyDateFilterBtnUI();
   }
@@ -1043,12 +1131,16 @@
     const curDate = state.date;
     const targetBranch = selectedBranch.startsWith('b:') ? selectedBranch.slice(2) : null;
     const isUnassigned = selectedBranch === '__unassigned';
-    for (let i = 0, len = state.rows.length; i < len; i++) {
-      const row = state.rows[i];
+    const hasSearch = Boolean($('search')?.value?.trim());
+    const sourceRows = !hasSearch && precomputedFiltered ? filteredRows : state.rows;
+    for (let i = 0, len = sourceRows.length; i < len; i++) {
+      const row = sourceRows[i];
       if (!populated(row)) continue;
-      if (isDay && row.entryDate && row.entryDate !== curDate) continue;
-      if (targetBranch && row.branch && row.branch !== targetBranch) continue;
-      if (isUnassigned && row.branch) continue;
+      if (sourceRows === state.rows) {
+        if (isDay && row.entryDate && row.entryDate !== curDate) continue;
+        if (targetBranch && row.branch && row.branch !== targetBranch) continue;
+        if (isUnassigned && row.branch) continue;
+      }
       let record = duplicateRecords.get(row);
       const signature = duplicateSignature(row);
       if (!record || record.signature !== signature) {
@@ -1163,14 +1255,27 @@
   }
 
   let filterDebounceTimer = null;
+  let totalsDebounceTimer = null;
+  function debouncedTotals() {
+    clearTimeout(totalsDebounceTimer);
+    totalsDebounceTimer = setTimeout(() => {
+      totalsDebounceTimer = null;
+      totals();
+    }, 75);
+  }
   function debouncedApplyFilter(keepFocus = true) {
     clearTimeout(filterDebounceTimer);
     filterDebounceTimer = setTimeout(() => {
       filterDebounceTimer = null;
       applyFilter(keepFocus);
-    }, 120);
+    }, 220);
   }
   function flushFilterDebounce() {
+    if (totalsDebounceTimer) {
+      clearTimeout(totalsDebounceTimer);
+      totalsDebounceTimer = null;
+      totals();
+    }
     if (filterDebounceTimer) {
       clearTimeout(filterDebounceTimer);
       filterDebounceTimer = null;
@@ -1280,9 +1385,14 @@
       if (rCell) {
         rCell.replaceChildren();
         if (matched && populated(r)) {
+          const actWrap = document.createElement('div'); actWrap.className = 'row-action-btns no-print';
           const receipt = document.createElement('button'); receipt.type = 'button'; receipt.className = 'receipt-btn no-print'; receipt.textContent = '🖨 رسید'; receipt.title = 'اس انٹری کی رسید پرنٹ کریں'; receipt.setAttribute('aria-label', 'انٹری ' + val + ' کی رسید');
           receipt.onclick = e => { e.stopPropagation(); openReceipt(r, val); };
-          rCell.append(receipt);
+          const moveBtn = document.createElement('button'); moveBtn.type = 'button'; moveBtn.className = 'move-party-btn no-print'; moveBtn.textContent = '⇄'; moveBtn.title = 'اس انٹری کو دوسری پارٹی میں منتقل کریں'; moveBtn.setAttribute('aria-label', 'انٹری ' + val + ' دوسری پارٹی میں منتقل کریں');
+          if (isDayLocked(r.entryDate || state.date)) moveBtn.disabled = true;
+          moveBtn.onclick = e => { e.stopPropagation(); openMovePartyDialog(r, val); };
+          actWrap.append(receipt, moveBtn);
+          rCell.append(actWrap);
         }
       }
     });
@@ -1546,7 +1656,7 @@
         if (!wasPopulated && matches(row)) viewPage = Math.floor(selectedRows().findIndex(r => r.id === row.id) / pageSize);
         if (updateBalTypeVis) updateBalTypeVis();
         if (wasPopulated && field !== 'branch') {
-          if (moneyFields.includes(field)) totals();
+          if (moneyFields.includes(field)) debouncedTotals();
           debouncedApplyFilter(true);
         } else {
           flushFilterDebounce();
@@ -2271,7 +2381,7 @@
       }
       $('summary-scope').textContent = `کل ${dates.length} دن، ${totCount} آرڈرز تعداد۔`;
     } else if (isParty) {
-      const partyKeys = [...state.branches.slice().sort((a, b) => a.localeCompare(b, 'ur'))];
+      const partyKeys = [...state.branches];
       if (rows.some(r => !r.branch)) partyKeys.push('');
       if (!partyKeys.length) {
         const tr = document.createElement('tr');
@@ -2728,15 +2838,101 @@
   function renderBranchList() {
     $('branch-list').replaceChildren();
     if (!state.branches.length) { const p = document.createElement('p'); p.textContent = 'ابھی کوئی پارٹی نہیں بنی۔'; $('branch-list').append(p); }
-    for (const name of state.branches) {
-      const div = document.createElement('div'); div.className = 'party-item'; const input = document.createElement('input'); input.value = name; input.maxLength = 300; input.setAttribute('aria-label', 'پارٹی کا نام تبدیل کریں'); const count = document.createElement('small'); count.textContent = state.rows.filter(r => r.branch === name && populated(r)).length + ' اندراجات';
+    state.branches.forEach((name, idx) => {
+      const div = document.createElement('div'); div.className = 'party-item';
+      const reorder = document.createElement('div'); reorder.className = 'party-reorder-btns';
+      const posBadge = document.createElement('span'); posBadge.className = 'party-pos-badge'; posBadge.textContent = '#' + (idx + 1);
+      const btnTop = document.createElement('button'); btnTop.type = 'button'; btnTop.className = 'party-move-btn party-move-top'; btnTop.textContent = '⭐ اول'; btnTop.title = 'سب سے پہلے (نمبر 1) پر لائیں'; btnTop.disabled = idx === 0; btnTop.onclick = () => { moveParty(name, 0); if ($('branch-error')) { $('branch-error').textContent = `"${name}" اب سب سے پہلے (نمبر 1) پر ہے۔`; $('branch-error').style.color = '#17634c'; } };
+      const btnUp = document.createElement('button'); btnUp.type = 'button'; btnUp.className = 'party-move-btn'; btnUp.textContent = '▲'; btnUp.title = 'ایک درجہ اوپر (دائیں) لائیں'; btnUp.disabled = idx === 0; btnUp.onclick = () => moveParty(name, idx - 1);
+      const btnDown = document.createElement('button'); btnDown.type = 'button'; btnDown.className = 'party-move-btn'; btnDown.textContent = '▼'; btnDown.title = 'ایک درجہ نیچے (بائیں) بھیجیں'; btnDown.disabled = idx === state.branches.length - 1; btnDown.onclick = () => moveParty(name, idx + 1);
+      reorder.append(posBadge, btnTop, btnUp, btnDown);
+      const input = document.createElement('input'); input.value = name; input.maxLength = 300; input.setAttribute('aria-label', 'پارٹی کا نام تبدیل کریں'); const count = document.createElement('small'); count.textContent = state.rows.filter(r => r.branch === name && populated(r)).length + ' اندراجات';
       const currSelect = document.createElement('select'); currSelect.className = 'party-currency-select'; currSelect.append(makeOption('pkr', 'روپیہ (PKR)'), makeOption('afn', 'افغانی (AFN)')); currSelect.value = partyCurrency(name);
       currSelect.onchange = () => { if (state.rows.some(r => r.branch === name && populated(r))) { currSelect.value = partyCurrency(name); $('branch-error').textContent = 'اس پارٹی کی انٹریاں موجود ہیں؛ نئی کرنسی کے لیے الگ پارٹی بنائیں۔'; return; } if (!state.partyCurrencies) state.partyCurrencies = {}; state.partyCurrencies[name] = currSelect.value; save(); updateBranches(); applyFilter(); $('branch-error').textContent = name + ' کی کرنسی اب ' + (currSelect.value === 'afn' ? 'افغانی' : 'روپیہ') + ' ہے۔'; };
       const rename = document.createElement('button'); rename.textContent = 'نام محفوظ کریں'; rename.onclick = () => { const next = cleanName(input.value); if (!next) { $('branch-error').textContent = 'پارٹی کا نام لکھیں۔'; return; } if (state.branches.some(n => n !== name && nameKey(n) === nameKey(next))) { $('branch-error').textContent = 'یہ نام پہلے سے موجود ہے۔'; return; } state.branches[state.branches.indexOf(name)] = next; if (next !== name && state.partyCurrencies && Object.hasOwn(state.partyCurrencies, name)) { state.partyCurrencies[next] = state.partyCurrencies[name]; delete state.partyCurrencies[name]; } if (next !== name && state.partySerials && Object.hasOwn(state.partySerials, name)) { state.partySerials[next] = state.partySerials[name]; delete state.partySerials[name]; } if (next !== name && state.partyDateFilters && Object.hasOwn(state.partyDateFilters, 'b:' + name)) { state.partyDateFilters['b:' + next] = state.partyDateFilters['b:' + name]; delete state.partyDateFilters['b:' + name]; } for (const row of state.rows) if (row.branch === name) row.branch = next; if (selectedBranch === 'b:' + name) selectedBranch = 'b:' + next; save(); updateBranches(); applyFilter(); renderBranchList(); $('branch-error').textContent = 'نام اور متعلقہ انٹریاں اپ ڈیٹ ہو گئیں۔'; };
-      const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'delete-party-btn'; remove.textContent = '🗑 حذف کریں'; remove.title = `پارٹی "${name}" حذف کریں`; remove.onclick = () => deleteParty(name); div.append(input, currSelect, count, rename, remove); $('branch-list').append(div);
-    }
+      const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'delete-party-btn'; remove.textContent = '🗑 حذف کریں'; remove.title = `پارٹی "${name}" حذف کریں`; remove.onclick = () => deleteParty(name); div.append(reorder, input, currSelect, count, rename, remove); $('branch-list').append(div);
+    });
   }
   $('branch-form').onsubmit = e => { e.preventDefault(); const name = cleanName($('branch-name').value); if (!name) return; const existing = state.branches.find(n => nameKey(n) === nameKey(name)); if (existing) { $('branch-error').textContent = 'یہ پارٹی پہلے سے موجود ہے؛ فہرست سے منتخب کریں۔'; return; } const curr = $('branch-currency')?.value || 'pkr'; state.branches.push(name); if (!state.partyCurrencies) state.partyCurrencies = {}; state.partyCurrencies[name] = curr; if (pendingBranchRow) pendingBranchRow.branch = name; else selectedBranch = 'b:' + name; save(); updateBranches(); applyFilter(true); renderBranchList(); $('branch-name').value = ''; $('branch-error').textContent = 'پارٹی شامل ہو گئی (' + (curr === 'afn' ? 'افغانی' : 'روپیہ') + ')۔'; if (pendingBranchRow) { const target = pendingBranchRow; $('branch-dialog').close(); focusRow(target); } else { $('branch-dialog').close(); } };
+
+  /* Move Entry to Another Party Dialog */
+  let pendingMoveRow = null;
+  function updateMoveCurrencyWarn() {
+    const warn = $('move-party-currency-warn');
+    const sel = $('move-party-select');
+    if (!warn || !sel || !pendingMoveRow) return;
+    const fromCurr = partyCurrency(pendingMoveRow.branch);
+    const toCurr = partyCurrency(sel.value);
+    if (fromCurr !== toCurr) {
+      warn.hidden = false;
+      warn.textContent = `⚠️ توجہ: موجودہ پارٹی (${fromCurr === 'afn' ? 'افغانی' : 'روپیہ'}) اور نئی پارٹی (${toCurr === 'afn' ? 'افغانی' : 'روپیہ'}) کی کرنسی مختلف ہے۔`;
+    } else {
+      warn.hidden = true;
+      warn.textContent = '';
+    }
+  }
+  function openMovePartyDialog(row, serial) {
+    if (!row) return;
+    if (isDayLocked(row.entryDate || state.date)) {
+      if (typeof window.showToast === 'function') window.showToast('یہ دن لاک ہے؛ انٹری منتقل کرنے کے لیے پہلے دن ان لاک کریں۔', 'warning', 3500);
+      return;
+    }
+    const dlg = $('move-party-dialog');
+    const sel = $('move-party-select');
+    const preview = $('move-party-preview');
+    if (!dlg || !sel || !preview) return;
+    pendingMoveRow = row;
+    const curParty = row.branch || 'بغیر پارٹی';
+    const currLbl = partyCurrency(row.branch) === 'afn' ? 'افغانی' : 'روپیہ';
+    preview.replaceChildren();
+    const lines = [
+      `نمبر شمار: #${serial}  |  موجودہ پارٹی: ${curParty}`,
+      `ارسال کنندہ: ${row.sender || '—'}  |  وصول کنندہ: ${row.receiver || '—'}`,
+      `درہم: ${row.aed || '0'}  |  ${currLbl}: ${row.pkr || '0'}  |  بقایا: ${row.balance || '0'}`
+    ];
+    for (const line of lines) {
+      const p = document.createElement('div'); p.textContent = line; preview.append(p);
+    }
+    sel.replaceChildren();
+    const others = state.branches.filter(b => b !== (row.branch || ''));
+    for (const b of others) {
+      const tag = partyCurrency(b) === 'afn' ? ' (افغانی)' : ' (روپیہ)';
+      sel.append(makeOption(b, '🏢 ' + b + tag));
+    }
+    if (row.branch) sel.append(makeOption('', 'بغیر پارٹی'));
+    if (!sel.options.length) {
+      if (typeof window.showToast === 'function') window.showToast('منتقل کرنے کے لیے کم از کم ایک اور پارٹی بنائیں۔', 'info', 3000);
+      pendingMoveRow = null;
+      return;
+    }
+    updateMoveCurrencyWarn();
+    if (!dlg.open) dlg.showModal();
+    sel.focus();
+  }
+  $('move-party-select')?.addEventListener('change', updateMoveCurrencyWarn);
+  $('close-move-party')?.addEventListener('click', () => { pendingMoveRow = null; $('move-party-dialog')?.close(); });
+  $('cancel-move-party')?.addEventListener('click', () => { pendingMoveRow = null; $('move-party-dialog')?.close(); });
+  $('move-party-dialog')?.addEventListener('close', () => { pendingMoveRow = null; });
+  $('move-party-form')?.addEventListener('submit', e => {
+    e.preventDefault();
+    if (!pendingMoveRow) return;
+    const targetBranch = $('move-party-select')?.value ?? '';
+    const oldBranch = pendingMoveRow.branch || '';
+    if (targetBranch === oldBranch) { $('move-party-dialog')?.close(); return; }
+    pendingMoveRow.branch = targetBranch;
+    const tr = rowNodes.get(pendingMoveRow.id);
+    const branchSel = tr?.querySelector('[data-field="branch"]');
+    if (branchSel) branchSel.value = targetBranch;
+    recordHistory(pendingMoveRow, 'branch', oldBranch || 'بغیر پارٹی', targetBranch || 'بغیر پارٹی');
+    pendingMoveRow = null;
+    $('move-party-dialog')?.close();
+    save(true);
+    updateBranches();
+    applyFilter(true);
+    if (typeof window.showToast === 'function') {
+      window.showToast(`✓ انٹری "${targetBranch || 'بغیر پارٹی'}" میں منتقل ہو گئی`, 'success', 3000);
+    }
+  });
   let receiptSelection = null, lastSavedPdfPath = '';
   function recordSavedPdf(filePath) {
     if (!filePath || !window.electronAPI?.openFile) return;
