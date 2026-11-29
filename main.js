@@ -655,17 +655,65 @@ function createWindow() {
 
   mainWindow.on('enter-full-screen', () => {
     if (!mainWindow || mainWindow.isDestroyed()) return;
-    mainWindow.setMenuBarVisibility(false);
     syncRendererViewport();
   });
 
   mainWindow.on('leave-full-screen', () => {
     if (!mainWindow || mainWindow.isDestroyed()) return;
-    mainWindow.setMenuBarVisibility(true);
     syncRendererViewport();
   });
 
-  buildMenu();
+  // Remove native top menu bar (File / Edit / Ledger / View / Help) while preserving keyboard shortcuts
+  Menu.setApplicationMenu(null);
+  mainWindow.setMenu(null);
+  mainWindow.setMenuBarVisibility(false);
+
+  mainWindow.webContents.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown' || !mainWindow || mainWindow.isDestroyed()) return;
+    const key = (input.key || '').toLowerCase();
+    const ctrl = input.control || input.meta;
+
+    if (key === 'f11' && !ctrl && !input.alt) {
+      event.preventDefault();
+      mainWindow.setFullScreen(!mainWindow.isFullScreen());
+      return;
+    }
+    if (!ctrl || input.alt) return;
+
+    if (key === 'n' && !input.shift) {
+      event.preventDefault();
+      sendAction('add-row');
+    } else if (key === 'p' && !input.shift) {
+      event.preventDefault();
+      sendAction('print');
+    } else if (key === 'e' && !input.shift) {
+      event.preventDefault();
+      sendAction('export');
+    } else if (key === 's' && !input.shift) {
+      event.preventDefault();
+      sendAction('summary');
+    } else if (key === 'm' && !input.shift) {
+      event.preventDefault();
+      sendAction('branches');
+    } else if (key === 'r' && !input.shift) {
+      event.preventDefault();
+      sendAction('reset-filters');
+    } else if (key === 'r' && input.shift) {
+      event.preventDefault();
+      mainWindow.webContents.reloadIgnoringCache();
+    } else if (key === '=' || key === '+') {
+      event.preventDefault();
+      const lvl = mainWindow.webContents.getZoomLevel();
+      mainWindow.webContents.setZoomLevel(Math.min(3, lvl + 0.5));
+    } else if (key === '-') {
+      event.preventDefault();
+      const lvl = mainWindow.webContents.getZoomLevel();
+      mainWindow.webContents.setZoomLevel(Math.max(-3, lvl - 0.5));
+    } else if (key === '0') {
+      event.preventDefault();
+      mainWindow.webContents.setZoomLevel(0);
+    }
+  });
 
   mainWindow.on('closed', () => {
     mainWindow = null;
