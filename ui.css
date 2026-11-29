@@ -11046,10 +11046,12 @@ html[data-theme="dark"] .party-date-dialog .btn-party-reset:hover {
      (960px, 1024px, 1092px [1366@125%], 1280px, 1366px, 1536px, 1920px, 4K)
      ========================================================================= */
   html,
-  body.app-shell {
+  body.app-shell,
+  html[data-theme="dark"] body.app-shell {
     width: 100%;
     max-width: 100%;
-    overflow-x: clip;
+    overflow-x: visible !important;
+    overflow-y: visible !important;
   }
 
   html body.app-shell :is(
