@@ -11039,6 +11039,234 @@ html[data-theme="dark"] .party-date-dialog .btn-party-reset:hover {
   html body.app-shell #khata-rows > tr {
     contain: layout style;
   }
+
+  /* =========================================================================
+     UNIVERSAL RESPONSIVE & FULLSCREEN (F11) LAYOUT SYSTEM
+     Zero right-side clipping or horizontal overflow across all laptops & PCs
+     (960px, 1024px, 1092px [1366@125%], 1280px, 1366px, 1536px, 1920px, 4K)
+     ========================================================================= */
+  html,
+  body.app-shell {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
+  html body.app-shell :is(
+    .top-nav,
+    .workspace-header,
+    .workspace-tools,
+    main,
+    #register-page,
+    #journal-page,
+    #khata-page,
+    .party-tabs-bar,
+    .paper,
+    .paper-head,
+    .table-wrap,
+    .journal-card,
+    .khata-card,
+    .register-summary,
+    .register-audit-card,
+    .cash-summary
+  ) {
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  /* Fluid Register table: never force 1100px overflow on 125%/150% DPI laptops or F11 fullscreen */
+  html body.app-shell .paper table,
+  html body.app-shell .paper.party-page table {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    table-layout: fixed !important;
+  }
+
+  /* Balanced column widths summing cleanly to 100% with zero overflow */
+  html body.app-shell .paper col.serial,
+  html body.app-shell .paper th.serial {
+    width: 6.5% !important;
+    min-width: 0 !important;
+  }
+  html body.app-shell .paper th.col-sender {
+    width: 13.5% !important;
+    min-width: 0 !important;
+  }
+  html body.app-shell .paper th.mobile {
+    width: 11.5% !important;
+    min-width: 0 !important;
+  }
+  html body.app-shell .paper th.col-receiver {
+    width: auto !important;
+    min-width: 0 !important;
+  }
+  html body.app-shell .paper th.col-place {
+    width: 10% !important;
+    min-width: 0 !important;
+  }
+  html body.app-shell .paper th.col-branch {
+    width: 8% !important;
+    min-width: 0 !important;
+  }
+  html body.app-shell .paper th.col-balance,
+  html body.app-shell .paper th.col-aed {
+    width: 6.5% !important;
+    min-width: 0 !important;
+  }
+  html body.app-shell .paper th.col-pkr {
+    width: 9.5% !important;
+    min-width: 0 !important;
+  }
+  html body.app-shell .paper th.col-receipt {
+    width: 9.2% !important;
+    min-width: 78px !important;
+  }
+  html body.app-shell .paper col.remove,
+  html body.app-shell .paper th.remove {
+    width: 3.5% !important;
+    min-width: 32px !important;
+  }
+
+  /* Roznamcha & Khata fluid desktop tables */
+  html body.app-shell .journal-table,
+  html body.app-shell .khata-table,
+  html body.app-shell .khata-dir-table {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+
+  /* Large PC monitors (1680px+): comfortable outer breathing room */
+  @media screen and (min-width: 1680px) {
+    html body.app-shell main,
+    html body.app-shell #khata-page {
+      max-width: 100% !important;
+      padding-inline: 22px !important;
+    }
+  }
+
+  /* Standard laptops (1281px - 1440px, e.g. 1366x768 @ 100%) */
+  @media screen and (max-width: 1440px) {
+    html body.app-shell main,
+    html body.app-shell #khata-page {
+      padding-inline: 12px !important;
+    }
+    html body.app-shell .top-nav {
+      padding: 8px 14px !important;
+      gap: 6px !important;
+    }
+    html body.app-shell .workspace-header,
+    html body.app-shell .workspace-tools {
+      gap: 8px !important;
+    }
+    html body.app-shell .paper-head {
+      padding: 10px 14px !important;
+      gap: 10px !important;
+    }
+  }
+
+  /* Compact laptops & 150% DPI screens (<= 1280px, e.g. 1920x1080 @ 150%, 1280x720) */
+  @media screen and (max-width: 1280px) {
+    html body.app-shell main,
+    html body.app-shell #khata-page {
+      padding-inline: 10px !important;
+    }
+    html body.app-shell .top-nav :is(button, summary.btn-nav) {
+      min-height: 36px !important;
+      padding: 4px 10px !important;
+      font-size: 11.5px !important;
+    }
+    html body.app-shell .workspace-nav button {
+      min-height: 32px !important;
+      padding: 3px 10px !important;
+      font-size: 11.5px !important;
+    }
+    html body.app-shell .paper thead th {
+      font-size: clamp(11px, 1.15vw, 15px) !important;
+      padding: 4px 3px !important;
+    }
+    html body.app-shell #rows td :is(input, textarea) {
+      padding-inline: 4px !important;
+    }
+    html body.app-shell .row-action-btns {
+      gap: 3px !important;
+    }
+    html body.app-shell #rows td.col-receipt .receipt-btn {
+      padding: 2px 5px !important;
+      font-size: 10.5px !important;
+      min-height: 26px !important;
+    }
+    html body.app-shell #rows td.col-receipt .move-party-btn {
+      width: 24px !important;
+      min-width: 24px !important;
+      height: 24px !important;
+      min-height: 24px !important;
+      font-size: 12px !important;
+    }
+    html body.app-shell .delete {
+      width: 26px !important;
+      min-width: 26px !important;
+      min-height: 26px !important;
+      font-size: 16px !important;
+    }
+  }
+
+  /* 125% DPI 1366x768 (1092px), 1280x720@125% (1024px), 1440x900@150% (960px) */
+  @media screen and (max-width: 1120px) {
+    html body.app-shell main,
+    html body.app-shell #khata-page {
+      padding-inline: 6px !important;
+    }
+    html body.app-shell .party-tabs-bar {
+      padding: 6px 8px !important;
+      gap: 6px !important;
+    }
+    html body.app-shell .party-tab {
+      padding: 4px 10px !important;
+      font-size: 11.5px !important;
+      min-height: 34px !important;
+    }
+    html body.app-shell .paper-head {
+      flex-wrap: wrap !important;
+      padding: 8px 10px !important;
+      gap: 8px !important;
+    }
+    html body.app-shell .register-summary {
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)) !important;
+      padding: 10px !important;
+      gap: 8px !important;
+    }
+    html body.app-shell .cash-summary-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    }
+    html body.app-shell .paper th.col-receipt {
+      width: 9.8% !important;
+      min-width: 72px !important;
+    }
+    html body.app-shell .paper col.remove,
+    html body.app-shell .paper th.remove {
+      width: 3.4% !important;
+      min-width: 28px !important;
+    }
+    html body.app-shell .paper thead th {
+      font-size: 11.5px !important;
+    }
+    html body.app-shell #rows td :is(input, textarea) {
+      font-size: clamp(12px, 1.3vw, var(--entry-font, 16px)) !important;
+    }
+  }
+
+  /* Very small windows / mobile (< 860px): graceful horizontal scroll inside table-wrap only */
+  @media screen and (max-width: 859px) {
+    html body.app-shell .paper table,
+    html body.app-shell .paper.party-page table {
+      min-width: 820px !important;
+    }
+    html body.app-shell .table-scroll-hint {
+      display: flex !important;
+    }
+  }
 }
 
 

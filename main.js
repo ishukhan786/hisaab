@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, MenuItem, dialog, shell, ipcMain, clipboard } = require('electron');
+const { app, BrowserWindow, Menu, MenuItem, dialog, shell, ipcMain, clipboard, screen } = require('electron');
 const path = require('path');
 const fs = require('fs/promises');
 const { randomUUID } = require('crypto');
@@ -549,12 +549,15 @@ ipcMain.handle('show-in-folder', async (event, targetPath) => {
 
 function createWindow() {
   const iconPath = path.join(__dirname, 'assets', 'icon.png');
+  const workArea = screen.getPrimaryDisplay().workAreaSize || { width: 1366, height: 768 };
+  const initialWidth = Math.max(800, Math.min(1400, workArea.width));
+  const initialHeight = Math.max(560, Math.min(900, workArea.height));
 
   mainWindow = new BrowserWindow({
-    width: 1400,
-    height: 900,
-    minWidth: 1024,
-    minHeight: 680,
+    width: initialWidth,
+    height: initialHeight,
+    minWidth: 800,
+    minHeight: 560,
     title: 'حساب — اندراج رجسٹر',
     icon: iconPath,
     backgroundColor: '#f3f5f1',
@@ -567,7 +570,6 @@ function createWindow() {
     show: false
   });
 
-  mainWindow.maximize();
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   mainWindow.webContents.on('will-navigate', (event, url) => {
     const expected = require('url').pathToFileURL(path.join(__dirname, 'index.html')).href;
@@ -635,7 +637,32 @@ function createWindow() {
   mainWindow.loadFile('index.html');
 
   mainWindow.once('ready-to-show', () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    mainWindow.maximize();
     mainWindow.show();
+  });
+
+  // Ensure F11 fullscreen and exit-fullscreen cleanly recalculate viewport width on all Windows DPI scales
+  const syncRendererViewport = () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    setTimeout(() => {
+      if (!mainWindow || mainWindow.isDestroyed()) return;
+      mainWindow.webContents.executeJavaScript(
+        'try{document.documentElement.scrollLeft=0;document.body.scrollLeft=0;window.dispatchEvent(new Event("resize"));}catch(_){}'
+      ).catch(() => {});
+    }, 60);
+  };
+
+  mainWindow.on('enter-full-screen', () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    mainWindow.setMenuBarVisibility(false);
+    syncRendererViewport();
+  });
+
+  mainWindow.on('leave-full-screen', () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    mainWindow.setMenuBarVisibility(true);
+    syncRendererViewport();
   });
 
   buildMenu();
