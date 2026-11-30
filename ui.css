@@ -11421,6 +11421,10 @@ html[data-theme="dark"] .party-date-dialog .btn-party-reset:hover {
    (Header row and bottom total row keep their background color; App UI untouched)
    ========================================================================= */
 @media print {
+  #register-page .paper #rows > tr.draft-row,
+  #register-page .paper #rows > tr.empty-row {
+    display: none !important;
+  }
   #register-page .paper #rows > tr,
   #register-page .paper #rows > tr:nth-child(even),
   #register-page .paper #rows > tr:nth-child(odd),

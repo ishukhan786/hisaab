@@ -1335,10 +1335,10 @@
     for (let i = 0; i < pageSlice.length; i++) {
       renderItems.push({ r: pageSlice[i], matched: true, serial: start + pageStartIndex + i, hasData: true, draft: false });
     }
-    if (draftRow && !pageIds.has(draftRow.id)) {
+    if (!forPrint && draftRow && !pageIds.has(draftRow.id)) {
       renderItems.push({ r: draftRow, matched: false, serial: null, hasData: false, draft: true });
     }
-    if (active && activeId && !pageIds.has(activeId) && activeId !== draftRow?.id) {
+    if (!forPrint && active && activeId && !pageIds.has(activeId) && activeId !== draftRow?.id) {
       const activeRow = state.rows.find(r => r.id === activeId);
       if (activeRow) {
         const isMatched = matchedIds.has(activeId);
@@ -3352,10 +3352,11 @@
     const maxPrintRows = 1500;
     const targetRows = printRows.length > maxPrintRows ? printRows.slice(0, maxPrintRows) : printRows;
 
+    document.querySelectorAll('#rows > tr.draft-row').forEach(tr => tr.classList.add('empty-row'));
     targetRows.forEach(row => {
       const tr = rowNodes.get(row.id);
       if (!tr) return;
-      tr.classList.toggle('empty-row', !matches(row));
+      tr.classList.toggle('empty-row', !populated(row) || !matches(row));
       tr.querySelectorAll('input,select,textarea').forEach(input => {
         if (input.classList.contains('no-print') || input.closest('.no-print') || input.dataset.field === 'balanceType') return;
         const span = document.createElement('span');
