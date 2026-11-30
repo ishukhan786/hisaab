@@ -59,7 +59,15 @@
   function wholeText(v) { const n = integerAmount(v); return v.trim() && n !== null ? formatted(n) : v; }
   function formatted(n) { return nfIN.format(n); }
   function blank(branch = '') { return { ...Object.fromEntries(rowFields.map(f => [f, ''])), id: uid(), entryDate: state.date || today(), branch }; }
-  function fmtDate(iso) { if (!iso) return ''; const [y, m, d] = iso.split('-'); return `${d}/${m}/${y}`; }
+  const URDU_MONTHS = ['جنوری', 'فروری', 'مارچ', 'اپریل', 'مئی', 'جون', 'جولائی', 'اگست', 'ستمبر', 'اکتوبر', 'نومبر', 'دسمبر'];
+  function fmtDate(iso) {
+    if (!iso || typeof iso !== 'string') return '';
+    const parts = iso.trim().split('-');
+    if (parts.length !== 3) return iso;
+    const y = parts[0], m = parseInt(parts[1], 10), d = parseInt(parts[2], 10);
+    const monthName = URDU_MONTHS[m - 1] || parts[1];
+    return `${d} ${monthName} ${y}ء`;
+  }
   let journalController = null;
   let khataController = null;
   /* FIX-9: PIN hash and salt fields added to state; version stays 4 */
@@ -2239,7 +2247,6 @@
       setWorkingDate(today());
     };
   }
-  const URDU_MONTHS = ['جنوری', 'فروری', 'مارچ', 'اپریل', 'مئی', 'جون', 'جولائی', 'اگست', 'ستمبر', 'اکتوبر', 'نومبر', 'دسمبر'];
   function fmtYearMonth(ym) {
     if (!ym || !/^\d{4}-\d{2}$/.test(ym)) return ym || '';
     const [y, m] = ym.split('-');
@@ -2371,7 +2378,7 @@
           applyFilter();
           $('summary-dialog').close();
         };
-        const tdDate = document.createElement('td'); tdDate.dir = 'ltr'; tdDate.textContent = fmtDate(d);
+        const tdDate = document.createElement('td'); tdDate.dir = 'rtl'; tdDate.textContent = fmtDate(d);
         const tdCount = document.createElement('td'); tdCount.dir = 'ltr'; tdCount.textContent = g.count;
         const tdBal = document.createElement('td'); tdBal.dir = 'ltr'; tdBal.textContent = formatted(g.balance);
         const tdAed = document.createElement('td'); tdAed.dir = 'ltr'; tdAed.textContent = formatted(g.aed);
