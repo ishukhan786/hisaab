@@ -135,6 +135,31 @@ function validateState(input) {
       }
     }
   }
+  if (data.tempLedger !== undefined) {
+    if (!Array.isArray(data.tempLedger) || data.tempLedger.length > 5000) invalid('tempLedger');
+    const tempIds = new Set();
+    for (const item of data.tempLedger) {
+      if (!item || !text(item.id, 99) || !item.id.trim() || tempIds.has(item.id)) invalid('tempLedger id');
+      tempIds.add(item.id);
+      if (!text(item.name, 200) || !item.name.trim()) invalid('tempLedger name');
+      if (item.mobile !== undefined && !text(item.mobile, 40)) invalid('tempLedger mobile');
+      if (!['receivable', 'payable'].includes(item.type)) invalid('tempLedger type');
+      if (!validDate(item.date)) invalid('tempLedger date');
+      if (!validKhataAmount(item.amount) || !String(item.amount).trim()) invalid('tempLedger amount');
+      if (item.note !== undefined && !text(item.note, 500)) invalid('tempLedger note');
+      if (item.payments !== undefined) {
+        if (!Array.isArray(item.payments) || item.payments.length > 500) invalid('tempLedger payments');
+        const payIds = new Set();
+        for (const p of item.payments) {
+          if (!p || !text(p.id, 99) || !p.id.trim() || payIds.has(p.id)) invalid('tempLedger payment id');
+          payIds.add(p.id);
+          if (!validDate(p.date)) invalid('tempLedger payment date');
+          if (!validKhataAmount(p.amount) || !String(p.amount).trim()) invalid('tempLedger payment amount');
+          if (p.note !== undefined && !text(p.note, 300)) invalid('tempLedger payment note');
+        }
+      }
+    }
+  }
   return data;
 }
 

@@ -4697,5 +4697,679 @@ html[data-theme="dark"] .khata-filter-badge {
   .khata-sort-wrap {
     display: none !important;
   }
+
+  body.khata-temp-print-mode #khata-directory-view > :not(#khata-temp-section),
+  body.khata-temp-print-mode .khata-temp-toolbar,
+  body.khata-temp-print-mode .khata-temp-table .no-print {
+    display: none !important;
+  }
+  body.khata-temp-print-mode #khata-temp-section {
+    display: block !important;
+    padding: 0 !important;
+  }
+  body.khata-temp-print-mode .khata-temp-print-head {
+    display: block !important;
+    text-align: center;
+    border-bottom: 2px solid #000;
+    padding-bottom: 8px;
+    margin-bottom: 12px;
+  }
+  body.khata-temp-print-mode .khata-temp-print-head h2 {
+    margin: 0;
+    font-size: 20px;
+    color: #000;
+  }
+  body.khata-temp-print-mode .khata-temp-print-meta {
+    margin: 4px 0 0;
+    font-size: 12px;
+    color: #000;
+    font-weight: 700;
+  }
+  body.khata-temp-print-mode .khata-temp-summary {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  body.khata-temp-print-mode .khata-temp-stat {
+    border: 1px solid #000 !important;
+    background: #fff !important;
+    color: #000 !important;
+    padding: 6px 8px !important;
+  }
+  body.khata-temp-print-mode .khata-temp-stat span,
+  body.khata-temp-print-mode .khata-temp-stat strong {
+    color: #000 !important;
+  }
+  body.khata-temp-print-mode .khata-temp-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: auto;
+  }
+  body.khata-temp-print-mode .khata-temp-table th,
+  body.khata-temp-print-mode .khata-temp-table td {
+    border: 1px solid #000 !important;
+    color: #000 !important;
+    background: #fff !important;
+    padding: 6px 6px !important;
+    font-size: 12px !important;
+  }
+  body.khata-temp-print-mode .khata-temp-table thead th {
+    background: #edf1eb !important;
+  }
+  body.khata-temp-print-mode .khata-temp-table tfoot th,
+  body.khata-temp-print-mode .khata-temp-table tfoot td {
+    background: #e4eee2 !important;
+    font-weight: 700 !important;
+  }
+  body.khata-temp-print-mode .temp-type-badge,
+  body.khata-temp-print-mode .temp-status-badge {
+    border: 1px solid #000 !important;
+    background: #fff !important;
+    color: #000 !important;
+  }
+}
+
+/* ==========================================================================
+   TEMPORARY RECEIVABLES & PAYABLES (عارضی لین دین) — LIGHT & DARK SCREEN UI
+   ========================================================================== */
+@media screen {
+  .khata-dir-tab.is-temp .tab-dot.dot-temp {
+    background: #d97706;
+  }
+  .khata-dir-tab.is-temp.active {
+    background: linear-gradient(135deg, #d97706 0%, #b45309 100%) !important;
+    color: #ffffff !important;
+    border-color: #b45309 !important;
+  }
+  .khata-dir-tab.is-temp.active .tab-badge {
+    background: rgba(255, 255, 255, 0.24) !important;
+    color: #ffffff !important;
+  }
+
+  .khata-temp-section {
+    padding: 16px 20px 20px;
+  }
+  .khata-temp-print-head {
+    display: none;
+  }
+
+  .khata-temp-summary {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .khata-temp-stat {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    border: 1px solid #d4e4da;
+    background: #f8fbf9;
+    text-align: center;
+  }
+  .khata-temp-stat.is-receivable {
+    background: linear-gradient(180deg, #fff7f7 0%, #fef2f2 100%);
+    border-color: #fecaca;
+  }
+  .khata-temp-stat.is-payable {
+    background: linear-gradient(180deg, #f2fbf6 0%, #ecfdf5 100%);
+    border-color: #a7f3d0;
+  }
+  .khata-temp-stat.is-pending {
+    background: linear-gradient(180deg, #fffdf4 0%, #fef3c7 100%);
+    border-color: #fde68a;
+  }
+  .temp-stat-lbl {
+    font-size: 12px;
+    font-weight: 700;
+    color: #425f51;
+  }
+  .temp-stat-val {
+    font-size: 22px;
+    font-weight: 800;
+    color: #123c2b;
+  }
+  .khata-temp-stat.is-receivable .temp-stat-val { color: #b91c1c; }
+  .khata-temp-stat.is-payable .temp-stat-val { color: #047857; }
+  .khata-temp-stat.is-pending .temp-stat-val { color: #b45309; }
+
+  .khata-temp-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: #f3f8f5;
+    border: 1px solid #d5e5db;
+  }
+  .khata-temp-toolbar-start,
+  .khata-temp-toolbar-end {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .khata-temp-pills {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px;
+    border-radius: 10px;
+    background: #e5efe9;
+    border: 1px solid #c9ddd1;
+  }
+  .temp-filter-pill {
+    min-height: 32px !important;
+    padding: 3px 12px !important;
+    border-radius: 8px !important;
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    background: transparent !important;
+    border: 1px solid transparent !important;
+    color: #2c5240 !important;
+    box-shadow: none !important;
+  }
+  .temp-filter-pill.active {
+    background: #059669 !important;
+    color: #ffffff !important;
+    border-color: #047857 !important;
+  }
+
+  .khata-temp-table-wrap {
+    overflow-x: auto;
+    border: 1px solid #d0e1d7;
+    border-radius: 12px;
+    background: #ffffff;
+  }
+  .khata-temp-table {
+    width: 100%;
+    min-width: 0;
+    border-collapse: collapse;
+    table-layout: auto;
+  }
+  .khata-temp-table thead th {
+    padding: 10px 8px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #164634;
+    background: #edf5ef;
+    border-bottom: 2px solid #c4dacd;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .khata-temp-table tbody td {
+    padding: 10px 8px;
+    font-size: 13px;
+    border-bottom: 1px solid #e4eee8;
+    text-align: center;
+    vertical-align: middle;
+  }
+  .khata-temp-table tbody tr:hover {
+    background: #f5fbf7;
+  }
+  .khata-temp-table tbody tr.is-settled {
+    opacity: 0.78;
+    background: #f8faf9;
+  }
+  .temp-td-name {
+    text-align: right !important;
+  }
+  .temp-td-name strong {
+    display: block;
+    font-size: 14px;
+    color: #113929;
+  }
+  .temp-sub-mobile {
+    display: block;
+    font-size: 11px;
+    color: #5b7768;
+    direction: ltr;
+    text-align: right;
+  }
+  .temp-td-note {
+    text-align: right !important;
+    max-width: 240px;
+    overflow-wrap: anywhere;
+    color: #314e40;
+  }
+  .temp-td-num {
+    font-weight: 700;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .temp-td-rem.is-receivable { color: #b91c1c; }
+  .temp-td-rem.is-payable { color: #047857; }
+  .temp-pay-count {
+    display: block;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #0369a1;
+  }
+
+  .temp-type-badge,
+  .temp-status-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .temp-type-badge.is-receivable {
+    background: #fee2e2;
+    color: #991b1b;
+    border: 1px solid #fca5a5;
+  }
+  .temp-type-badge.is-payable {
+    background: #d1fae5;
+    color: #065f46;
+    border: 1px solid #6ee7b7;
+  }
+  .temp-status-badge.is-pending {
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #fcd34d;
+  }
+  .temp-status-badge.is-partial {
+    background: #e0f2fe;
+    color: #075985;
+    border: 1px solid #7dd3fc;
+  }
+  .temp-status-badge.is-settled {
+    background: #dcfce7;
+    color: #166534;
+    border: 1px solid #86efac;
+  }
+
+  .temp-act-btns {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    flex-wrap: nowrap;
+  }
+  .temp-act-btns button {
+    min-height: 28px !important;
+    padding: 2px 8px !important;
+    border-radius: 8px !important;
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    white-space: nowrap;
+  }
+  .btn-temp-pay {
+    background: #e0f2fe !important;
+    color: #075985 !important;
+    border-color: #7dd3fc !important;
+  }
+  .btn-temp-clear {
+    background: #dcfce7 !important;
+    color: #166534 !important;
+    border-color: #86efac !important;
+  }
+  .btn-temp-edit {
+    background: #f1f5f9 !important;
+    color: #334155 !important;
+    border-color: #cbd5e1 !important;
+  }
+  .btn-temp-del {
+    background: #fee2e2 !important;
+    color: #b91c1c !important;
+    border-color: #fca5a5 !important;
+  }
+
+  .khata-temp-table tfoot th,
+  .khata-temp-table tfoot td {
+    padding: 10px 8px;
+    background: #e6f2ea;
+    border-top: 2px solid #b5d2c1;
+    font-weight: 800;
+    font-size: 14px;
+    color: #103d2c;
+    text-align: center;
+  }
+  .khata-temp-empty {
+    padding: 28px 16px;
+    text-align: center;
+    color: #537162;
+    font-size: 13.5px;
+  }
+
+  /* Temporary Entry & Partial Payment Dialogs */
+  dialog.temp-modal {
+    width: min(580px, 94vw);
+  }
+  .temp-form-error {
+    margin: 6px 0 0;
+    color: #b91c1c;
+    font-size: 12px;
+    font-weight: 700;
+    min-height: 18px;
+  }
+  .temp-payment-body {
+    padding: 16px 22px 22px;
+  }
+  .temp-payment-overview {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .temp-payment-overview > div {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    padding: 10px 8px;
+    border-radius: 12px;
+    background: #f4f9f6;
+    border: 1px solid #cfe2d6;
+    text-align: center;
+  }
+  .temp-payment-overview > div.is-rem {
+    background: #fffbeb;
+    border-color: #fcd34d;
+  }
+  .temp-payment-overview span {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #4b685a;
+  }
+  .temp-payment-overview strong {
+    font-size: 18px;
+    font-weight: 800;
+    color: #0f3d2c;
+  }
+  .btn-temp-settle-quick {
+    background: #dcfce7 !important;
+    color: #166534 !important;
+    border: 1px solid #86efac !important;
+    border-radius: 10px !important;
+    padding: 6px 14px !important;
+    font-weight: 700 !important;
+  }
+  .temp-pay-history-wrap {
+    margin-top: 16px;
+    padding-top: 12px;
+    border-top: 1px solid #d5e4db;
+  }
+  .temp-pay-history-title {
+    margin: 0 0 10px;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #154a36;
+  }
+  .temp-pay-history-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 210px;
+    overflow-y: auto;
+  }
+  .temp-pay-hist-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: #f7fbf8;
+    border: 1px solid #d7e6dd;
+  }
+  .temp-pay-hist-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .temp-pay-hist-info strong {
+    font-size: 14px;
+    color: #0d4b34;
+  }
+  .temp-pay-hist-info span {
+    font-size: 11.5px;
+    color: #557263;
+  }
+  .btn-temp-hist-del {
+    min-height: 28px !important;
+    padding: 2px 10px !important;
+    border-radius: 8px !important;
+    font-size: 11px !important;
+    background: #fee2e2 !important;
+    color: #b91c1c !important;
+    border: 1px solid #fca5a5 !important;
+  }
+  .temp-pay-empty {
+    margin: 0;
+    font-size: 12.5px;
+    color: #637f70;
+    text-align: center;
+    padding: 10px;
+  }
+
+  /* Dark Mode Support for Temporary Receivables & Payables */
+  html[data-theme="dark"] .khata-temp-stat {
+    background: #11221a !important;
+    border-color: rgba(52, 211, 153, 0.24) !important;
+  }
+  html[data-theme="dark"] .temp-stat-lbl { color: #9bcbb2 !important; }
+  html[data-theme="dark"] .khata-temp-stat.is-receivable .temp-stat-val { color: #fca5a5 !important; }
+  html[data-theme="dark"] .khata-temp-stat.is-payable .temp-stat-val { color: #6ee7b7 !important; }
+  html[data-theme="dark"] .khata-temp-stat.is-pending .temp-stat-val { color: #fde68a !important; }
+  html[data-theme="dark"] .khata-temp-toolbar {
+    background: #102018 !important;
+    border-color: rgba(52, 211, 153, 0.22) !important;
+  }
+  html[data-theme="dark"] .khata-temp-pills {
+    background: #0c1913 !important;
+    border-color: rgba(52, 211, 153, 0.25) !important;
+  }
+  html[data-theme="dark"] .temp-filter-pill { color: #a7d9be !important; }
+  html[data-theme="dark"] .temp-filter-pill.active {
+    background: #059669 !important;
+    color: #ffffff !important;
+  }
+  html[data-theme="dark"] .khata-temp-table-wrap {
+    background: #0e1c15 !important;
+    border-color: rgba(52, 211, 153, 0.22) !important;
+  }
+  html[data-theme="dark"] .khata-temp-table thead th {
+    background: #13291f !important;
+    color: #d1fae5 !important;
+    border-bottom-color: rgba(52, 211, 153, 0.28) !important;
+  }
+  html[data-theme="dark"] .khata-temp-table tbody td {
+    border-bottom-color: rgba(52, 211, 153, 0.14) !important;
+    color: #e6f6ee !important;
+  }
+  html[data-theme="dark"] .khata-temp-table tbody tr:hover {
+    background: #142c21 !important;
+  }
+  html[data-theme="dark"] .temp-td-name strong { color: #f0fdf4 !important; }
+  html[data-theme="dark"] .temp-sub-mobile,
+  html[data-theme="dark"] .temp-td-note { color: #a6d1ba !important; }
+  html[data-theme="dark"] .temp-td-rem.is-receivable { color: #fca5a5 !important; }
+  html[data-theme="dark"] .temp-td-rem.is-payable { color: #6ee7b7 !important; }
+  html[data-theme="dark"] .khata-temp-table tfoot th,
+  html[data-theme="dark"] .khata-temp-table tfoot td {
+    background: #12281e !important;
+    color: #ecfdf5 !important;
+    border-top-color: rgba(52, 211, 153, 0.3) !important;
+  }
+  html[data-theme="dark"] .temp-payment-overview > div {
+    background: #12261d !important;
+    border-color: rgba(52, 211, 153, 0.25) !important;
+  }
+  html[data-theme="dark"] .temp-payment-overview span { color: #9bcbb2 !important; }
+  html[data-theme="dark"] .temp-payment-overview strong { color: #f0fdf4 !important; }
+  html[data-theme="dark"] .temp-pay-hist-item {
+    background: #11241b !important;
+    border-color: rgba(52, 211, 153, 0.22) !important;
+  }
+  html[data-theme="dark"] .temp-pay-hist-info strong { color: #6ee7b7 !important; }
+  html[data-theme="dark"] .temp-pay-hist-info span { color: #9bcbb2 !important; }
+
+  @media screen and (max-width: 900px) {
+    .khata-temp-summary {
+      grid-template-columns: 1fr;
+    }
+    .khata-temp-section {
+      padding: 12px;
+    }
+  }
+
+  /* ==========================================================================
+     DISTINCT UNIQUE COLORS FOR ALL 5 KHATA DIRECTORY FILTER TABS
+     (2 IDs beat ui.css base button specificity 1,4,2)
+     ========================================================================== */
+  html body.app-shell #khata-directory-view .khata-dir-tabs-group .khata-dir-tab {
+    border-radius: 10px !important;
+    min-height: 38px !important;
+    padding: 5px 14px !important;
+    transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease !important;
+  }
+  html body.app-shell #khata-directory-view .khata-dir-tabs-group .khata-dir-tab.active {
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16) !important;
+  }
+  html body.app-shell #khata-directory-view .khata-dir-tabs-group .khata-dir-tab.active .tab-badge {
+    background: rgba(255, 255, 255, 0.24) !important;
+    color: #ffffff !important;
+  }
+  html body.app-shell #khata-directory-view .khata-dir-tabs-group .khata-dir-tab.active .tab-dot {
+    background: #ffffff !important;
+  }
+
+  /* 1. تمام کھاتے — Indigo Blue */
+  html body.app-shell #khata-directory-view #tab-khata-all {
+    background: #e0e7ff !important;
+    color: #312e81 !important;
+    border: 1px solid #a5b4fc !important;
+  }
+  html body.app-shell #khata-directory-view #tab-khata-all:hover:not(.active) {
+    background: #c7d2fe !important;
+  }
+  html body.app-shell #khata-directory-view #tab-khata-all .tab-badge {
+    background: #c7d2fe !important;
+    color: #312e81 !important;
+  }
+  html body.app-shell #khata-directory-view #tab-khata-all.active {
+    background: linear-gradient(135deg, #4f46e5 0%, #3730a3 100%) !important;
+    color: #ffffff !important;
+    border-color: #3730a3 !important;
+  }
+
+  /* 2. قابلِ وصول (لینا ہے) — Crimson Red */
+  html body.app-shell #khata-directory-view #tab-khata-receivables {
+    background: #fee2e2 !important;
+    color: #991b1b !important;
+    border: 1px solid #fca5a5 !important;
+  }
+  html body.app-shell #khata-directory-view #tab-khata-receivables:hover:not(.active) {
+    background: #fecaca !important;
+  }
+  html body.app-shell #khata-directory-view #tab-khata-receivables .tab-badge {
+    background: #fecaca !important;
+    color: #991b1b !important;
+  }
+  html body.app-shell #khata-directory-view #tab-khata-receivables.active {
+    background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%) !important;
+    color: #ffffff !important;
+    border-color: #991b1b !important;
+  }
+
+  /* 3. واجب الادا (دینا ہے) — Emerald Green */
+  html body.app-shell #khata-directory-view #tab-khata-payables {
+    background: #d1fae5 !important;
+    color: #065f46 !important;
+    border: 1px solid #6ee7b7 !important;
+  }
+  html body.app-shell #khata-directory-view #tab-khata-payables:hover:not(.active) {
+    background: #a7f3d0 !important;
+  }
+  html body.app-shell #khata-directory-view #tab-khata-payables .tab-badge {
+    background: #a7f3d0 !important;
+    color: #065f46 !important;
+  }
+  html body.app-shell #khata-directory-view #tab-khata-payables.active {
+    background: linear-gradient(135deg, #059669 0%, #047857 100%) !important;
+    color: #ffffff !important;
+    border-color: #047857 !important;
+  }
+
+  /* 4. پرانی وصولیاں (30+ دن) — Sunset Orange */
+  html body.app-shell #khata-directory-view #tab-khata-overdue {
+    background: #ffedd5 !important;
+    color: #9a3412 !important;
+    border: 1px solid #fdba74 !important;
+  }
+  html body.app-shell #khata-directory-view #tab-khata-overdue:hover:not(.active) {
+    background: #fed7aa !important;
+  }
+  html body.app-shell #khata-directory-view #tab-khata-overdue .tab-badge {
+    background: #fed7aa !important;
+    color: #9a3412 !important;
+  }
+  html body.app-shell #khata-directory-view #tab-khata-overdue.active {
+    background: linear-gradient(135deg, #ea580c 0%, #c2410c 100%) !important;
+    color: #ffffff !important;
+    border-color: #c2410c !important;
+  }
+
+  /* 5. عارضی لین دین — Royal Violet */
+  html body.app-shell #khata-directory-view #tab-khata-temp .tab-dot.dot-temp {
+    background: #7c3aed !important;
+  }
+  html body.app-shell #khata-directory-view #tab-khata-temp {
+    background: #ede9fe !important;
+    color: #5b21b6 !important;
+    border: 1px solid #c4b5fd !important;
+  }
+  html body.app-shell #khata-directory-view #tab-khata-temp:hover:not(.active) {
+    background: #ddd6fe !important;
+  }
+  html body.app-shell #khata-directory-view #tab-khata-temp .tab-badge {
+    background: #ddd6fe !important;
+    color: #5b21b6 !important;
+  }
+  html body.app-shell #khata-directory-view #tab-khata-temp.active {
+    background: linear-gradient(135deg, #7c3aed 0%, #5b21b6 100%) !important;
+    color: #ffffff !important;
+    border-color: #5b21b6 !important;
+  }
+
+  /* Dark Mode Tab Colors */
+  html[data-theme="dark"] body.app-shell #khata-directory-view #tab-khata-all:not(.active) {
+    background: #1e2645 !important;
+    color: #c7d2fe !important;
+    border-color: rgba(129, 140, 248, 0.35) !important;
+  }
+  html[data-theme="dark"] body.app-shell #khata-directory-view #tab-khata-receivables:not(.active) {
+    background: #38161a !important;
+    color: #fca5a5 !important;
+    border-color: rgba(248, 113, 113, 0.35) !important;
+  }
+  html[data-theme="dark"] body.app-shell #khata-directory-view #tab-khata-payables:not(.active) {
+    background: #0f2e22 !important;
+    color: #6ee7b7 !important;
+    border-color: rgba(52, 211, 153, 0.35) !important;
+  }
+  html[data-theme="dark"] body.app-shell #khata-directory-view #tab-khata-overdue:not(.active) {
+    background: #361d10 !important;
+    color: #fdba74 !important;
+    border-color: rgba(251, 146, 60, 0.35) !important;
+  }
+  html[data-theme="dark"] body.app-shell #khata-directory-view #tab-khata-temp:not(.active) {
+    background: #261842 !important;
+    color: #ddd6fe !important;
+    border-color: rgba(167, 139, 250, 0.35) !important;
+  }
 }
 

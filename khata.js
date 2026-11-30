@@ -340,7 +340,9 @@
       recalculate(getActiveKhata());
     }
 
-    let directoryFilter = 'all'; // 'all' | 'receivables' | 'payables' | 'overdue'
+    let directoryFilter = 'all'; // 'all' | 'receivables' | 'payables' | 'overdue' | 'temp'
+    let tempStatusFilter = 'pending'; // 'pending' | 'settled' | 'all'
+    let tempTypeFilter = 'all'; // 'all' | 'receivable' | 'payable'
     let directorySort = (() => {
       try { return localStorage.getItem('hisaab-khata-sort') || 'default'; } catch (_) { return 'default'; }
     })();
@@ -358,7 +360,8 @@
         { id: 'tab-khata-all', val: 'all' },
         { id: 'tab-khata-receivables', val: 'receivables' },
         { id: 'tab-khata-payables', val: 'payables' },
-        { id: 'tab-khata-overdue', val: 'overdue' }
+        { id: 'tab-khata-overdue', val: 'overdue' },
+        { id: 'tab-khata-temp', val: 'temp' }
       ];
       tabs.forEach(t => {
         const el = $(t.id);
@@ -1171,10 +1174,32 @@
         }
       }
 
+      // Update Temporary Ledger pending badge & toggle temp panel vs permanent directory table
+      const tempListAll = getTempLedger();
+      let tempPendingCount = 0;
+      for (const ti of tempListAll) {
+        if (computeTempSummary(ti).remaining > 0n) tempPendingCount++;
+      }
+      if ($('badge-khata-temp-count')) $('badge-khata-temp-count').textContent = formatCount(tempPendingCount);
+
+      const isTempMode = directoryFilter === 'temp';
+      const dirTableWrap = document.querySelector('#khata-directory-view .khata-dir-table-wrap');
+      const dirFooterBar = document.querySelector('#khata-directory-view .khata-dir-footer-bar');
+      const dirDossier = $('khata-dir-print-dossier');
+      const dirSortWrap = document.querySelector('#khata-directory-view .khata-sort-wrap');
+      const tempSection = $('khata-temp-section');
+      if (dirTableWrap) dirTableWrap.hidden = isTempMode;
+      if (dirFooterBar) dirFooterBar.hidden = isTempMode;
+      if (dirDossier) dirDossier.hidden = isTempMode;
+      if (dirSortWrap) dirSortWrap.hidden = isTempMode;
+      if (tempSection) tempSection.hidden = !isTempMode;
+
       // Update Filter Description Info
       const filterDesc = $('khata-dir-filter-desc');
       if (filterDesc) {
-        if (directoryFilter === 'receivables') {
+        if (isTempMode) {
+          filterDesc.textContent = `کھاتے کے علاوہ عارضی وصولی اور ادائیگی (پینڈنگ: ${formatCount(tempPendingCount)})`;
+        } else if (directoryFilter === 'receivables') {
           filterDesc.textContent = `صرف قابلِ وصول (لینا ہے) کھاتے دکھائے جا رہے ہیں (${formatCount(recCount)})`;
         } else if (directoryFilter === 'payables') {
           filterDesc.textContent = `صرف واجب الادا (دینا ہے) کھاتے دکھائے جا رہے ہیں (${formatCount(payCount)})`;
@@ -1183,6 +1208,11 @@
         } else {
           filterDesc.textContent = `تمام کسٹمرز کھاتہ داروں کی فہرست دکھائی جا رہی ہے (${formatCount(list.length)})`;
         }
+      }
+
+      if (isTempMode) {
+        renderTempLedger();
+        return;
       }
 
       // Filter based on directoryFilter
@@ -2152,11 +2182,480 @@
     $('btn-khata-dir-print')?.addEventListener('click', () => printDirectoryReport());
     $('btn-khata-dir-excel')?.addEventListener('click', () => exportDirectoryExcel());
 
-    // Receivables, Payables & Overdue Category Filter Tabs
+    // Receivables, Payables, Overdue & Temporary Category Filter Tabs
     $('tab-khata-all')?.addEventListener('click', () => setDirectoryFilter('all'));
     $('tab-khata-receivables')?.addEventListener('click', () => setDirectoryFilter('receivables'));
     $('tab-khata-payables')?.addEventListener('click', () => setDirectoryFilter('payables'));
     $('tab-khata-overdue')?.addEventListener('click', () => setDirectoryFilter('overdue'));
+    $('tab-khata-temp')?.addEventListener('click', () => setDirectoryFilter('temp'));
+
+    // =========================================================================
+    // TEMPORARY RECEIVABLES & PAYABLES (عارضی لین دین) — WITH PARTIAL PAYMENTS
+    // =========================================================================
+    function getTempLedger() {
+      const state = getState();
+      if (!Array.isArray(state.tempLedger)) state.tempLedger = [];
+      return state.tempLedger;
+    }
+
+    function computeTempSummary(item) {
+      const total = parseAmount(item?.amount) || 0n;
+      let paid = 0n;
+      let hasDec = total % 100n !== 0n;
+      const payments = Array.isArray(item?.payments) ? item.payments : [];
+      for (const p of payments) {
+        const pa = parseAmount(p?.amount) || 0n;
+        paid += pa;
+        if (pa % 100n !== 0n) hasDec = true;
+      }
+      const remaining = total > paid ? total - paid : 0n;
+      const status = remaining === 0n ? 'settled' : (paid > 0n ? 'partial' : 'pending');
+      return { total, paid, remaining, status, hasDec, paymentCount: payments.length };
+    }
+
+    function renderTempLedger() {
+      const allItems = getTempLedger();
+      const query = ($('khata-dir-search')?.value || '').toLowerCase().trim();
+      let totalRecRem = 0n;
+      let totalPayRem = 0n;
+      let pendingCount = 0;
+      let anyRecDec = false;
+      let anyPayDec = false;
+
+      const evaluated = allItems.map(item => {
+        const sum = computeTempSummary(item);
+        if (sum.remaining > 0n) {
+          pendingCount++;
+          if (item.type === 'receivable') {
+            totalRecRem += sum.remaining;
+            if (sum.hasDec) anyRecDec = true;
+          } else {
+            totalPayRem += sum.remaining;
+            if (sum.hasDec) anyPayDec = true;
+          }
+        }
+        return { item, sum };
+      });
+
+      if ($('temp-stat-receivable')) $('temp-stat-receivable').textContent = formatAmount(totalRecRem, { withDecimals: anyRecDec });
+      if ($('temp-stat-payable')) $('temp-stat-payable').textContent = formatAmount(totalPayRem, { withDecimals: anyPayDec });
+      if ($('temp-stat-pending-count')) $('temp-stat-pending-count').textContent = formatCount(pendingCount);
+      if ($('badge-khata-temp-count')) $('badge-khata-temp-count').textContent = formatCount(pendingCount);
+
+      let filtered = evaluated.filter(({ item, sum }) => {
+        if (tempStatusFilter === 'pending' && sum.remaining === 0n) return false;
+        if (tempStatusFilter === 'settled' && sum.remaining > 0n) return false;
+        if (tempTypeFilter !== 'all' && item.type !== tempTypeFilter) return false;
+        if (query) {
+          const hay = `${item.name || ''} ${item.mobile || ''} ${item.note || ''}`.toLowerCase();
+          if (!hay.includes(query)) return false;
+        }
+        return true;
+      });
+
+      // Newest first, with pending entries prioritized in 'all' view
+      filtered.sort((a, b) => {
+        if (tempStatusFilter === 'all') {
+          const aPend = a.sum.remaining > 0n ? 0 : 1;
+          const bPend = b.sum.remaining > 0n ? 0 : 1;
+          if (aPend !== bPend) return aPend - bPend;
+        }
+        return String(b.item.date || '').localeCompare(String(a.item.date || ''));
+      });
+
+      const tbody = $('khata-temp-rows');
+      const emptyEl = $('khata-temp-empty');
+      if (!tbody) return;
+      tbody.replaceChildren();
+
+      let footTotal = 0n, footPaid = 0n, footRem = 0n, footDec = false;
+
+      if (filtered.length === 0) {
+        if (emptyEl) emptyEl.hidden = false;
+      } else {
+        if (emptyEl) emptyEl.hidden = true;
+        const frag = document.createDocumentFragment();
+        filtered.forEach(({ item, sum }, idx) => {
+          footTotal += sum.total;
+          footPaid += sum.paid;
+          footRem += sum.remaining;
+          if (sum.hasDec) footDec = true;
+
+          const tr = document.createElement('tr');
+          tr.className = `temp-row is-${item.type} is-${sum.status}`;
+
+          const tdIdx = document.createElement('td');
+          tdIdx.className = 'eng-num temp-td-idx';
+          tdIdx.textContent = String(idx + 1);
+
+          const tdDate = document.createElement('td');
+          tdDate.className = 'temp-td-date';
+          tdDate.textContent = formatDisplayDate(item.date);
+
+          const tdName = document.createElement('td');
+          tdName.className = 'temp-td-name';
+          const strongName = document.createElement('strong');
+          strongName.textContent = item.name;
+          tdName.append(strongName);
+          if (item.mobile) {
+            const mob = document.createElement('span');
+            mob.className = 'temp-sub-mobile eng-num';
+            mob.textContent = item.mobile;
+            tdName.append(mob);
+          }
+
+          const tdType = document.createElement('td');
+          const typeBadge = document.createElement('span');
+          typeBadge.className = `temp-type-badge is-${item.type}`;
+          typeBadge.textContent = item.type === 'receivable' ? 'لینا ہے (وصولی)' : 'دینا ہے (ادائیگی)';
+          tdType.append(typeBadge);
+
+          const tdNote = document.createElement('td');
+          tdNote.className = 'temp-td-note';
+          tdNote.textContent = item.note || '—';
+
+          const tdTotal = document.createElement('td');
+          tdTotal.className = 'eng-num temp-td-num';
+          tdTotal.textContent = formatAmount(sum.total, { withDecimals: sum.hasDec });
+
+          const tdPaid = document.createElement('td');
+          tdPaid.className = 'eng-num temp-td-num temp-td-paid';
+          tdPaid.textContent = formatAmount(sum.paid, { withDecimals: sum.hasDec });
+          if (sum.paymentCount > 0) {
+            const pCount = document.createElement('span');
+            pCount.className = 'temp-pay-count';
+            pCount.textContent = `${formatCount(sum.paymentCount)} قسط`;
+            tdPaid.append(pCount);
+          }
+
+          const tdRem = document.createElement('td');
+          tdRem.className = `eng-num temp-td-num temp-td-rem is-${item.type}`;
+          tdRem.textContent = formatAmount(sum.remaining, { withDecimals: sum.hasDec });
+
+          const tdStatus = document.createElement('td');
+          const stBadge = document.createElement('span');
+          stBadge.className = `temp-status-badge is-${sum.status}`;
+          stBadge.textContent = sum.status === 'settled' ? '✓ مکمل' : sum.status === 'partial' ? 'آدھی وصول/ادا' : 'باقی';
+          tdStatus.append(stBadge);
+
+          const tdAct = document.createElement('td');
+          tdAct.className = 'temp-td-actions no-print';
+          const actWrap = document.createElement('div');
+          actWrap.className = 'temp-act-btns';
+
+          const btnPay = document.createElement('button');
+          btnPay.type = 'button';
+          btnPay.className = 'btn-temp-pay';
+          btnPay.textContent = sum.remaining > 0n ? '＋ قسط' : '📋 ریکارڈ';
+          btnPay.title = sum.remaining > 0n ? 'آدھی رقم / قسط درج کریں یا قسطوں کا ریکارڈ دیکھیں' : 'قسطوں کا ریکارڈ دیکھیں یا دوبارہ کھولیں';
+          btnPay.addEventListener('click', () => openTempPaymentDialog(item.id));
+          actWrap.append(btnPay);
+
+          if (sum.remaining > 0n) {
+            const btnSettle = document.createElement('button');
+            btnSettle.type = 'button';
+            btnSettle.className = 'btn-temp-clear';
+            btnSettle.textContent = '✓ کلیئر';
+            btnSettle.title = 'پوری باقی رقم ایک کلک میں کلیئر کریں';
+            btnSettle.addEventListener('click', () => quickSettleTempEntry(item.id));
+            actWrap.append(btnSettle);
+          }
+
+          const btnEdit = document.createElement('button');
+          btnEdit.type = 'button';
+          btnEdit.className = 'btn-temp-edit';
+          btnEdit.textContent = '✎';
+          btnEdit.title = 'ترمیم کریں';
+          btnEdit.addEventListener('click', () => openTempEntryDialog(item));
+          actWrap.append(btnEdit);
+
+          const btnDel = document.createElement('button');
+          btnDel.type = 'button';
+          btnDel.className = 'btn-temp-del';
+          btnDel.textContent = '×';
+          btnDel.title = 'حذف کریں';
+          btnDel.addEventListener('click', () => deleteTempEntry(item.id));
+          actWrap.append(btnDel);
+
+          tdAct.append(actWrap);
+          tr.append(tdIdx, tdDate, tdName, tdType, tdNote, tdTotal, tdPaid, tdRem, tdStatus, tdAct);
+          frag.append(tr);
+        });
+        tbody.append(frag);
+      }
+
+      if ($('temp-foot-total')) $('temp-foot-total').textContent = formatAmount(footTotal, { withDecimals: footDec });
+      if ($('temp-foot-paid')) $('temp-foot-paid').textContent = formatAmount(footPaid, { withDecimals: footDec });
+      if ($('temp-foot-rem')) $('temp-foot-rem').textContent = formatAmount(footRem, { withDecimals: footDec });
+    }
+
+    function openTempEntryDialog(entry = null) {
+      const dlg = $('temp-entry-dialog');
+      if (!dlg) return;
+      $('temp-entry-error').textContent = '';
+      $('temp-entry-dialog-title').textContent = entry ? 'عارضی اندراج میں ترمیم' : 'نیا عارضی اندراج';
+      $('temp-entry-id').value = entry ? entry.id : '';
+      $('temp-entry-name').value = entry ? entry.name : '';
+      $('temp-entry-mobile').value = entry ? (entry.mobile || '') : '';
+      $('temp-entry-type').value = entry ? entry.type : 'receivable';
+      $('temp-entry-amount').value = entry ? entry.amount : '';
+      $('temp-entry-date').value = entry ? entry.date : getToday();
+      $('temp-entry-note').value = entry ? (entry.note || '') : '';
+      if (typeof dlg.showModal === 'function') dlg.showModal();
+      else dlg.setAttribute('open', '');
+      $('temp-entry-name')?.focus();
+    }
+
+    function quickSettleTempEntry(entryId) {
+      const list = getTempLedger();
+      const entry = list.find(e => e.id === entryId);
+      if (!entry) return;
+      const sum = computeTempSummary(entry);
+      if (sum.remaining <= 0n) return;
+      const remStr = minorToDecimalString(sum.remaining);
+      const label = entry.type === 'receivable' ? 'وصول' : 'ادا';
+      if (!window.confirm(`کیا "${entry.name}" کی پوری باقی رقم (${formatAmount(sum.remaining, { withDecimals: sum.hasDec })}) ${label} ہو چکی ہے؟`)) return;
+      if (!Array.isArray(entry.payments)) entry.payments = [];
+      entry.payments.push({
+        id: uuid(),
+        date: getToday(),
+        amount: remStr,
+        note: 'مکمل کلیئر'
+      });
+      save();
+      renderTempLedger();
+    }
+
+    function deleteTempEntry(entryId) {
+      const list = getTempLedger();
+      const idx = list.findIndex(e => e.id === entryId);
+      if (idx === -1) return;
+      if (!window.confirm(`کیا آپ واقعی "${list[idx].name}" کا یہ عارضی اندراج حذف کرنا چاہتے ہیں؟`)) return;
+      list.splice(idx, 1);
+      save();
+      renderTempLedger();
+    }
+
+    function openTempPaymentDialog(entryId) {
+      const dlg = $('temp-payment-dialog');
+      const entry = getTempLedger().find(e => e.id === entryId);
+      if (!dlg || !entry) return;
+      renderTempPaymentDialogContent(entry);
+      if (!dlg.open) {
+        if (typeof dlg.showModal === 'function') dlg.showModal();
+        else dlg.setAttribute('open', '');
+      }
+      if (computeTempSummary(entry).remaining > 0n) $('temp-pay-amount')?.focus();
+    }
+
+    function renderTempPaymentDialogContent(entry) {
+      const sum = computeTempSummary(entry);
+      const typeLabel = entry.type === 'receivable' ? 'لینا ہے (وصولی)' : 'دینا ہے (ادائیگی)';
+      $('temp-payment-subtitle').textContent = `${entry.name} — ${typeLabel}`;
+      $('temp-pay-entry-id').value = entry.id;
+      $('temp-pay-total').textContent = formatAmount(sum.total, { withDecimals: sum.hasDec });
+      $('temp-pay-paid').textContent = formatAmount(sum.paid, { withDecimals: sum.hasDec });
+      $('temp-pay-rem').textContent = formatAmount(sum.remaining, { withDecimals: sum.hasDec });
+      $('temp-pay-amount').value = '';
+      $('temp-pay-date').value = getToday();
+      $('temp-pay-note').value = '';
+      $('temp-pay-error').textContent = '';
+
+      const form = $('temp-payment-form');
+      if (form) form.hidden = sum.remaining === 0n;
+
+      const histList = $('temp-pay-history-list');
+      if (!histList) return;
+      histList.replaceChildren();
+      const payments = Array.isArray(entry.payments) ? entry.payments : [];
+      if (payments.length === 0) {
+        const empty = document.createElement('p');
+        empty.className = 'temp-pay-empty';
+        empty.textContent = 'ابھی کوئی قسط یا ادائیگی درج نہیں ہوئی۔';
+        histList.append(empty);
+      } else {
+        payments.forEach((p, i) => {
+          const row = document.createElement('div');
+          row.className = 'temp-pay-hist-item';
+          const info = document.createElement('div');
+          info.className = 'temp-pay-hist-info';
+          const amt = parseAmount(p.amount) || 0n;
+          const strong = document.createElement('strong');
+          strong.className = 'eng-num';
+          strong.textContent = formatAmount(amt, { withDecimals: amt % 100n !== 0n });
+          const meta = document.createElement('span');
+          meta.textContent = `${formatDisplayDate(p.date)}${p.note ? ' • ' + p.note : ''}`;
+          info.append(strong, meta);
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'btn-temp-hist-del';
+          delBtn.textContent = '× حذف';
+          delBtn.title = 'یہ قسط حذف کریں (باقی رقم خودکار اپڈیٹ ہوگی)';
+          delBtn.addEventListener('click', () => {
+            if (!window.confirm('کیا یہ قسط حذف کرنی ہے؟ باقی رقم خودکار واپس آجائے گی۔')) return;
+            entry.payments.splice(i, 1);
+            save();
+            renderTempPaymentDialogContent(entry);
+            renderTempLedger();
+          });
+
+          row.append(info, delBtn);
+          histList.append(row);
+        });
+      }
+    }
+
+    function printTempLedger() {
+      const titleEl = $('khata-temp-print-title');
+      const metaEl = $('khata-temp-print-meta');
+      const statusText = tempStatusFilter === 'pending' ? 'پینڈنگ (باقی)' : tempStatusFilter === 'settled' ? 'مکمل (کلیئر)' : 'تمام انٹریاں';
+      const typeText = tempTypeFilter === 'receivable' ? 'صرف لینا ہے' : tempTypeFilter === 'payable' ? 'صرف دینا ہے' : 'وصولی و ادائیگی';
+      if (titleEl) titleEl.textContent = `عارضی لین دین رپورٹ — ${typeText} (${statusText})`;
+      if (metaEl) metaEl.textContent = `تاریخ پرنٹ: ${formatDisplayDate(getToday())}`;
+      document.body.classList.add('khata-temp-print-mode');
+      const cleanup = () => document.body.classList.remove('khata-temp-print-mode');
+      window.addEventListener('afterprint', cleanup, { once: true });
+      if (window.hisaabDesktop && typeof window.hisaabDesktop.previewPDF === 'function') {
+        window.hisaabDesktop.previewPDF({ landscape: false, pageSize: 'A4' }).finally(cleanup);
+      } else {
+        window.print();
+        setTimeout(cleanup, 1500);
+      }
+    }
+
+    function exportTempLedgerExcel() {
+      const list = getTempLedger();
+      const rows = list.map((item, idx) => {
+        const sum = computeTempSummary(item);
+        return [
+          idx + 1,
+          item.date,
+          item.name,
+          item.mobile || '',
+          item.type === 'receivable' ? 'لینا ہے (وصولی)' : 'دینا ہے (ادائیگی)',
+          item.note || '',
+          minorToDecimalString(sum.total),
+          minorToDecimalString(sum.paid),
+          minorToDecimalString(sum.remaining),
+          sum.status === 'settled' ? 'مکمل' : sum.status === 'partial' ? 'آدھی' : 'باقی'
+        ];
+      });
+      if (typeof exportSheet === 'function') {
+        exportSheet(
+          `Aarzi-LenDen-${getToday()}`,
+          'عارضی لین دین',
+          ['#', 'تاریخ', 'نام', 'موبائیل', 'قسم', 'تفصیل', 'کل رقم', 'وصول / ادا', 'باقی رقم', 'حالت'],
+          rows
+        );
+      }
+    }
+
+    $('btn-temp-add')?.addEventListener('click', () => openTempEntryDialog(null));
+    $('btn-close-temp-entry')?.addEventListener('click', () => $('temp-entry-dialog')?.close());
+    $('btn-cancel-temp-entry')?.addEventListener('click', () => $('temp-entry-dialog')?.close());
+    $('btn-close-temp-payment')?.addEventListener('click', () => $('temp-payment-dialog')?.close());
+    $('btn-temp-print')?.addEventListener('click', printTempLedger);
+    $('btn-temp-excel')?.addEventListener('click', exportTempLedgerExcel);
+
+    document.querySelectorAll('.temp-filter-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        tempStatusFilter = btn.dataset.tempStatus || 'pending';
+        document.querySelectorAll('.temp-filter-pill').forEach(b => b.classList.toggle('active', b === btn));
+        renderTempLedger();
+      });
+    });
+
+    $('temp-type-filter')?.addEventListener('change', e => {
+      tempTypeFilter = e.target.value || 'all';
+      renderTempLedger();
+    });
+
+    $('temp-entry-form')?.addEventListener('submit', e => {
+      e.preventDefault();
+      const errEl = $('temp-entry-error');
+      const id = $('temp-entry-id').value.trim();
+      const name = formatAllah($('temp-entry-name').value.trim());
+      const mobile = digits($('temp-entry-mobile').value.trim()).slice(0, 40);
+      const type = $('temp-entry-type').value === 'payable' ? 'payable' : 'receivable';
+      const rawAmt = $('temp-entry-amount').value.trim();
+      const amt = parseAmount(rawAmt);
+      const date = $('temp-entry-date').value.trim() || getToday();
+      const note = formatAllah($('temp-entry-note').value.trim()).slice(0, 500);
+
+      if (!name) { errEl.textContent = 'برائے کرم نام درج کریں۔'; $('temp-entry-name').focus(); return; }
+      if (amt === null || amt <= 0n) { errEl.textContent = 'برائے کرم درست رقم درج کریں (صفر سے زیادہ)۔'; $('temp-entry-amount').focus(); return; }
+      if (!validDate(date)) { errEl.textContent = 'درست تاریخ منتخب کریں۔'; $('temp-entry-date').focus(); return; }
+
+      const list = getTempLedger();
+      const cleanAmt = minorToDecimalString(amt);
+      if (id) {
+        const existing = list.find(x => x.id === id);
+        if (existing) {
+          existing.name = name;
+          existing.mobile = mobile;
+          existing.type = type;
+          existing.amount = cleanAmt;
+          existing.date = date;
+          existing.note = note;
+        }
+      } else {
+        list.unshift({
+          id: uuid(),
+          name,
+          mobile,
+          type,
+          amount: cleanAmt,
+          date,
+          note,
+          payments: []
+        });
+      }
+      save();
+      $('temp-entry-dialog')?.close();
+      renderTempLedger();
+    });
+
+    $('temp-payment-form')?.addEventListener('submit', e => {
+      e.preventDefault();
+      const errEl = $('temp-pay-error');
+      const entryId = $('temp-pay-entry-id').value;
+      const entry = getTempLedger().find(x => x.id === entryId);
+      if (!entry) return;
+      const sum = computeTempSummary(entry);
+      const amt = parseAmount($('temp-pay-amount').value.trim());
+      const date = $('temp-pay-date').value.trim() || getToday();
+      const note = formatAllah($('temp-pay-note').value.trim()).slice(0, 300);
+
+      if (amt === null || amt <= 0n) { errEl.textContent = 'برائے کرم درست قسط رقم درج کریں۔'; $('temp-pay-amount').focus(); return; }
+      if (amt > sum.remaining) {
+        errEl.textContent = `رقم باقی رقم (${formatAmount(sum.remaining, { withDecimals: sum.hasDec })}) سے زیادہ نہیں ہو سکتی۔`;
+        $('temp-pay-amount').focus();
+        return;
+      }
+      if (!validDate(date)) { errEl.textContent = 'درست تاریخ منتخب کریں۔'; return; }
+
+      if (!Array.isArray(entry.payments)) entry.payments = [];
+      entry.payments.push({ id: uuid(), date, amount: minorToDecimalString(amt), note });
+      save();
+      renderTempPaymentDialogContent(entry);
+      renderTempLedger();
+    });
+
+    $('btn-temp-pay-full')?.addEventListener('click', () => {
+      const entryId = $('temp-pay-entry-id').value;
+      const entry = getTempLedger().find(x => x.id === entryId);
+      if (!entry) return;
+      const sum = computeTempSummary(entry);
+      if (sum.remaining <= 0n) return;
+      const date = $('temp-pay-date').value.trim() || getToday();
+      const note = formatAllah($('temp-pay-note').value.trim()).slice(0, 300) || 'مکمل کلیئر';
+      if (!Array.isArray(entry.payments)) entry.payments = [];
+      entry.payments.push({ id: uuid(), date, amount: minorToDecimalString(sum.remaining), note });
+      save();
+      renderTempPaymentDialogContent(entry);
+      renderTempLedger();
+    });
     $('khata-dir-sort')?.addEventListener('change', e => {
       directorySort = e.target.value || 'default';
       try { localStorage.setItem('hisaab-khata-sort', directorySort); } catch (_) {}
@@ -2377,5 +2876,49 @@
     };
   }
 
+  function normalizeTempLedger(raw, fallbackDate = new Date().toISOString().slice(0, 10)) {
+    if (!Array.isArray(raw)) return [];
+    const ids = new Set();
+    const out = [];
+    for (const item of raw) {
+      if (!item || typeof item !== 'object') continue;
+      const name = typeof item.name === 'string' ? formatAllah(item.name.trim()).slice(0, 200) : '';
+      if (!name) continue;
+      const amt = parseAmount(item.amount);
+      if (amt === null || amt <= 0n) continue;
+      const id = typeof item.id === 'string' && item.id.trim() && item.id.length < 100 && !ids.has(item.id) ? item.id.trim() : uuid();
+      ids.add(id);
+      const payIds = new Set();
+      const payments = [];
+      if (Array.isArray(item.payments)) {
+        for (const p of item.payments) {
+          if (!p || typeof p !== 'object') continue;
+          const pa = parseAmount(p.amount);
+          if (pa === null || pa <= 0n) continue;
+          const pid = typeof p.id === 'string' && p.id.trim() && p.id.length < 100 && !payIds.has(p.id) ? p.id.trim() : uuid();
+          payIds.add(pid);
+          payments.push({
+            id: pid,
+            date: validDate(p.date) ? p.date : fallbackDate,
+            amount: minorToDecimalString(pa),
+            note: typeof p.note === 'string' ? formatAllah(p.note.trim()).slice(0, 300) : ''
+          });
+        }
+      }
+      out.push({
+        id,
+        name,
+        mobile: typeof item.mobile === 'string' ? digits(item.mobile.trim()).slice(0, 40) : '',
+        type: item.type === 'payable' ? 'payable' : 'receivable',
+        amount: minorToDecimalString(amt),
+        date: validDate(item.date) ? item.date : fallbackDate,
+        note: typeof item.note === 'string' ? formatAllah(item.note.trim()).slice(0, 500) : '',
+        payments
+      });
+    }
+    return out;
+  }
+
   window.HisaabKhata = { normalize, mount };
+  window.HisaabKhata.normalizeTempLedger = normalizeTempLedger;
 })();

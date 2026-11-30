@@ -11269,6 +11269,137 @@ html[data-theme="dark"] .party-date-dialog .btn-party-reset:hover {
       display: flex !important;
     }
   }
+
+  /* =========================================================================
+     PREMIUM LUXURY UI POLISH (LIGHT + DARK MODE, ZERO-LAG, SCREEN-ONLY)
+     ========================================================================= */
+  html body.app-shell {
+    scrollbar-width: thin;
+    scrollbar-color: #9dc5b0 transparent;
+  }
+  html[data-theme="dark"] body.app-shell {
+    scrollbar-color: #285741 transparent;
+  }
+  html body.app-shell ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  html body.app-shell ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  html body.app-shell ::-webkit-scrollbar-thumb {
+    background: rgba(23, 99, 76, 0.25);
+    border-radius: 999px;
+  }
+  html body.app-shell ::-webkit-scrollbar-thumb:hover {
+    background: rgba(23, 99, 76, 0.45);
+  }
+  html[data-theme="dark"] body.app-shell ::-webkit-scrollbar-thumb {
+    background: rgba(52, 211, 153, 0.24);
+  }
+  html[data-theme="dark"] body.app-shell ::-webkit-scrollbar-thumb:hover {
+    background: rgba(52, 211, 153, 0.44);
+  }
+
+  /* 1. Layered Card Elevation & Crisp Hairline Borders */
+  html:not([data-theme="dark"]) body.app-shell :is(.paper, .journal-card, .khata-card) {
+    border: 1px solid #c6ddd0 !important;
+    box-shadow: 0 12px 34px -8px rgba(15, 62, 43, 0.11), 0 3px 10px -2px rgba(15, 62, 43, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+  }
+  html[data-theme="dark"] body.app-shell :is(.paper, .journal-card, .khata-card) {
+    border: 1px solid rgba(52, 211, 153, 0.24) !important;
+    box-shadow: 0 18px 46px -10px rgba(0, 0, 0, 0.58), 0 0 0 1px rgba(16, 185, 129, 0.08) inset !important;
+  }
+
+  /* 2. Top Nav & Party Bar Polish */
+  html:not([data-theme="dark"]) body.app-shell .top-nav {
+    border-bottom: 1px solid #cde1d5 !important;
+    box-shadow: 0 6px 22px -6px rgba(16, 66, 46, 0.1) !important;
+  }
+  html:not([data-theme="dark"]) body.app-shell .party-tabs-bar {
+    background: linear-gradient(180deg, #f5faf7 0%, #e7f2ec 100%) !important;
+    border: 1px solid #bfd8ca !important;
+    box-shadow: 0 6px 18px -6px rgba(16, 66, 46, 0.11), inset 0 1px 0 #ffffff !important;
+  }
+  html:not([data-theme="dark"]) body.app-shell .party-tab.active {
+    box-shadow: 0 6px 16px -3px rgba(5, 150, 105, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.32) !important;
+  }
+
+  /* 3. Refined Table Headers & Summary Accent Cards */
+  html:not([data-theme="dark"]) body.app-shell #register-page .paper thead th {
+    background: linear-gradient(180deg, #f3faf6 0%, #e3f0e8 100%) !important;
+    border-bottom: 2px solid #9cc7b0 !important;
+    color: #103f2d !important;
+  }
+  html[data-theme="dark"] body.app-shell #register-page .paper thead th {
+    background: linear-gradient(180deg, #132920 0%, #0e2119 100%) !important;
+    border-bottom: 2px solid rgba(52, 211, 153, 0.36) !important;
+    color: #d1fae5 !important;
+  }
+
+  /* 4. Color-Coded Register Summary Cards */
+  html:not([data-theme="dark"]) body.app-shell .register-summary > div {
+    border-radius: 14px !important;
+    border: 1px solid #cfe3d7 !important;
+    border-top: 3px solid #10b981 !important;
+    background: linear-gradient(180deg, #ffffff 0%, #f5faf7 100%) !important;
+    box-shadow: 0 4px 12px -4px rgba(16, 66, 46, 0.08) !important;
+    transition: transform 0.16s ease, box-shadow 0.16s ease;
+  }
+  html:not([data-theme="dark"]) body.app-shell .register-summary > div:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px -4px rgba(16, 66, 46, 0.14) !important;
+  }
+  html[data-theme="dark"] body.app-shell .register-summary > div {
+    border-top: 3px solid #34d399 !important;
+  }
+
+  /* 5. Janch Partal Audit Card Polish */
+  html:not([data-theme="dark"]) body.app-shell .register-audit-card {
+    border-radius: 14px !important;
+    border: 1px solid #c8dfd2 !important;
+    background: linear-gradient(180deg, #fafdfb 0%, #f0f7f3 100%) !important;
+    box-shadow: 0 6px 18px -6px rgba(16, 66, 46, 0.1) !important;
+  }
+  html:not([data-theme="dark"]) body.app-shell .audit-metric-chip {
+    border-radius: 12px !important;
+    border: 1px solid #cfe2d7 !important;
+    background: #ffffff !important;
+    box-shadow: 0 2px 6px rgba(16, 66, 46, 0.04) !important;
+  }
+
+  /* 6. Crisp Input Focus Ring Inside Dialogs */
+  html body.app-shell dialog :is(input, select, textarea):focus {
+    outline: none !important;
+    border-color: #10b981 !important;
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18) !important;
+  }
+}
+
+/* =========================================================================
+   ANDRAJ REGISTER PRINT / PDF ONLY: Pure White Body Rows + Black Borders
+   (Header row and bottom total row keep their background color; App UI untouched)
+   ========================================================================= */
+@media print {
+  #register-page .paper #rows > tr,
+  #register-page .paper #rows > tr:nth-child(even),
+  #register-page .paper #rows > tr:nth-child(odd),
+  #register-page .paper #rows > tr > td,
+  #register-page .paper #rows > tr:nth-child(even) > td,
+  #register-page .paper #rows > tr > td.number,
+  #register-page .paper #rows > tr.row-locked > td {
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+  }
+  #register-page .paper table th,
+  #register-page .paper table td,
+  #register-page .paper tfoot.register-totals .totals-row > th,
+  #register-page .paper tfoot.register-totals .totals-row > td {
+    border-color: #000000 !important;
+  }
+  #register-page .paper tfoot.register-totals .totals-gap > td {
+    border: 0 !important;
+  }
 }
 
 
