@@ -11374,6 +11374,46 @@ html[data-theme="dark"] .party-date-dialog .btn-party-reset:hover {
     border-color: #10b981 !important;
     box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18) !important;
   }
+
+  /* 7. Clean, Simple & Centered Login Page */
+  html body.app-shell .auth-split-shell {
+    max-width: 780px !important;
+    min-height: 440px !important;
+  }
+  html body.app-shell .auth-brand-panel {
+    justify-content: center !important;
+    align-items: center !important;
+    text-align: center !important;
+    padding: 36px 28px !important;
+    gap: 18px !important;
+  }
+  html body.app-shell .auth-brand-top {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+  html body.app-shell .auth-brand-logo-frame {
+    margin: 0 auto 16px !important;
+  }
+  html body.app-shell .auth-brand-heading {
+    justify-content: center !important;
+  }
+  html body.app-shell .auth-brand-tagline-urdu {
+    text-align: center !important;
+  }
+  html body.app-shell .auth-brand-features {
+    display: none !important;
+  }
+  html body.app-shell .auth-brand-footer {
+    width: 100%;
+    justify-content: center !important;
+    gap: 10px !important;
+    padding-top: 14px !important;
+  }
+  html body.app-shell .auth-brand-ver {
+    margin-left: 0 !important;
+  }
 }
 
 /* =========================================================================
