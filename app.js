@@ -1227,8 +1227,10 @@
     if (!d) return;
     const filtered = selectedRows();
     const pos = filtered.indexOf(row);
-    const partyStart = row.branch && state.partySerials?.[row.branch] ? state.partySerials[row.branch] : activeStartSerial();
-    const idx = pos >= 0 ? activeStartSerial() + pos : partyStart + state.rows.filter(r => r.branch === row.branch && populated(r)).indexOf(row);
+    const rowYm = (row.entryDate || '').slice(0, 7);
+    const rowBranchKey = row.branch || '__all';
+    const rowMonthBase = (rowYm && state.partySerials?.[`${rowBranchKey}@${rowYm}`]) || (row.branch && state.partySerials?.[row.branch]) || activeStartSerial();
+    const idx = pos >= 0 ? activeStartSerial() + pos : rowMonthBase + state.rows.filter(r => r.branch === row.branch && populated(r) && (!rowYm || (r.entryDate || '').slice(0, 7) === rowYm)).indexOf(row);
     $('history-subtitle').textContent = `انٹری #${idx > 0 ? idx : ''} — ${row.sender || 'نامعلوم'} (${fmtDate(row.entryDate)})`;
     const tbody = $('history-rows');
     tbody.replaceChildren();
@@ -2823,8 +2825,14 @@
     if (state.partyCurrencies && Object.hasOwn(state.partyCurrencies, name)) {
       delete state.partyCurrencies[name];
     }
-    if (state.partySerials && Object.hasOwn(state.partySerials, name)) {
-      delete state.partySerials[name];
+    if (state.partySerials) {
+      const plainPrefix = name + '@';
+      const bPrefix = 'b:' + name + '@';
+      for (const k of Object.keys(state.partySerials)) {
+        if (k === name || k === 'b:' + name || k.startsWith(plainPrefix) || k.startsWith(bPrefix)) {
+          delete state.partySerials[k];
+        }
+      }
     }
     if (state.partyDateFilters && Object.hasOwn(state.partyDateFilters, 'b:' + name)) {
       delete state.partyDateFilters['b:' + name];
@@ -2856,7 +2864,7 @@
       const input = document.createElement('input'); input.value = name; input.maxLength = 300; input.setAttribute('aria-label', 'پارٹی کا نام تبدیل کریں'); const count = document.createElement('small'); count.textContent = state.rows.filter(r => r.branch === name && populated(r)).length + ' اندراجات';
       const currSelect = document.createElement('select'); currSelect.className = 'party-currency-select'; currSelect.append(makeOption('pkr', 'روپیہ (PKR)'), makeOption('afn', 'افغانی (AFN)')); currSelect.value = partyCurrency(name);
       currSelect.onchange = () => { if (state.rows.some(r => r.branch === name && populated(r))) { currSelect.value = partyCurrency(name); $('branch-error').textContent = 'اس پارٹی کی انٹریاں موجود ہیں؛ نئی کرنسی کے لیے الگ پارٹی بنائیں۔'; return; } if (!state.partyCurrencies) state.partyCurrencies = {}; state.partyCurrencies[name] = currSelect.value; save(); updateBranches(); applyFilter(); $('branch-error').textContent = name + ' کی کرنسی اب ' + (currSelect.value === 'afn' ? 'افغانی' : 'روپیہ') + ' ہے۔'; };
-      const rename = document.createElement('button'); rename.textContent = 'نام محفوظ کریں'; rename.onclick = () => { const next = cleanName(input.value); if (!next) { $('branch-error').textContent = 'پارٹی کا نام لکھیں۔'; return; } if (state.branches.some(n => n !== name && nameKey(n) === nameKey(next))) { $('branch-error').textContent = 'یہ نام پہلے سے موجود ہے۔'; return; } state.branches[state.branches.indexOf(name)] = next; if (next !== name && state.partyCurrencies && Object.hasOwn(state.partyCurrencies, name)) { state.partyCurrencies[next] = state.partyCurrencies[name]; delete state.partyCurrencies[name]; } if (next !== name && state.partySerials && Object.hasOwn(state.partySerials, name)) { state.partySerials[next] = state.partySerials[name]; delete state.partySerials[name]; } if (next !== name && state.partyDateFilters && Object.hasOwn(state.partyDateFilters, 'b:' + name)) { state.partyDateFilters['b:' + next] = state.partyDateFilters['b:' + name]; delete state.partyDateFilters['b:' + name]; } for (const row of state.rows) if (row.branch === name) row.branch = next; if (selectedBranch === 'b:' + name) selectedBranch = 'b:' + next; save(); updateBranches(); applyFilter(); renderBranchList(); $('branch-error').textContent = 'نام اور متعلقہ انٹریاں اپ ڈیٹ ہو گئیں۔'; };
+      const rename = document.createElement('button'); rename.textContent = 'نام محفوظ کریں'; rename.onclick = () => { const next = cleanName(input.value); if (!next) { $('branch-error').textContent = 'پارٹی کا نام لکھیں۔'; return; } if (state.branches.some(n => n !== name && nameKey(n) === nameKey(next))) { $('branch-error').textContent = 'یہ نام پہلے سے موجود ہے۔'; return; } state.branches[state.branches.indexOf(name)] = next; if (next !== name && state.partyCurrencies && Object.hasOwn(state.partyCurrencies, name)) { state.partyCurrencies[next] = state.partyCurrencies[name]; delete state.partyCurrencies[name]; } if (next !== name && state.partySerials) { const oldPlain = name + '@'; const newPlain = next + '@'; const oldB = 'b:' + name + '@'; const newB = 'b:' + next + '@'; for (const k of Object.keys(state.partySerials)) { if (k === name) { state.partySerials[next] = state.partySerials[k]; delete state.partySerials[k]; } else if (k === 'b:' + name) { state.partySerials['b:' + next] = state.partySerials[k]; delete state.partySerials[k]; } else if (k.startsWith(oldPlain)) { state.partySerials[newPlain + k.slice(oldPlain.length)] = state.partySerials[k]; delete state.partySerials[k]; } else if (k.startsWith(oldB)) { state.partySerials[newB + k.slice(oldB.length)] = state.partySerials[k]; delete state.partySerials[k]; } } } if (next !== name && state.partyDateFilters && Object.hasOwn(state.partyDateFilters, 'b:' + name)) { state.partyDateFilters['b:' + next] = state.partyDateFilters['b:' + name]; delete state.partyDateFilters['b:' + name]; } for (const row of state.rows) if (row.branch === name) row.branch = next; if (selectedBranch === 'b:' + name) selectedBranch = 'b:' + next; save(); updateBranches(); applyFilter(); renderBranchList(); $('branch-error').textContent = 'نام اور متعلقہ انٹریاں اپ ڈیٹ ہو گئیں۔'; };
       const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'delete-party-btn'; remove.textContent = '🗑 حذف کریں'; remove.title = `پارٹی "${name}" حذف کریں`; remove.onclick = () => deleteParty(name); div.append(reorder, input, currSelect, count, rename, remove); $('branch-list').append(div);
     });
   }

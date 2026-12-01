@@ -2506,28 +2506,69 @@
       }
     }
 
-    function printTempLedger() {
+    async function printTempLedger() {
+      const list = getTempLedger();
+      if (!list.length) {
+        alert('پرنٹ کرنے کے لیے کوئی عارضی اندراج موجود نہیں ہے۔');
+        return;
+      }
+      renderTempLedger();
       const titleEl = $('khata-temp-print-title');
       const metaEl = $('khata-temp-print-meta');
       const statusText = tempStatusFilter === 'pending' ? 'پینڈنگ (باقی)' : tempStatusFilter === 'settled' ? 'مکمل (کلیئر)' : 'تمام انٹریاں';
       const typeText = tempTypeFilter === 'receivable' ? 'صرف لینا ہے' : tempTypeFilter === 'payable' ? 'صرف دینا ہے' : 'وصولی و ادائیگی';
       if (titleEl) titleEl.textContent = `عارضی لین دین رپورٹ — ${typeText} (${statusText})`;
       if (metaEl) metaEl.textContent = `تاریخ پرنٹ: ${formatDisplayDate(getToday())}`;
+
+      await document.fonts.ready;
+      const restoreTheme = typeof window.prepareForPrintTheme === 'function' ? window.prepareForPrintTheme() : null;
       document.body.classList.add('khata-temp-print-mode');
-      const cleanup = () => document.body.classList.remove('khata-temp-print-mode');
-      window.addEventListener('afterprint', cleanup, { once: true });
-      if (window.hisaabDesktop && typeof window.hisaabDesktop.previewPDF === 'function') {
-        window.hisaabDesktop.previewPDF({ landscape: false, pageSize: 'A4' }).finally(cleanup);
-      } else {
+      const cleanup = () => {
+        document.body.classList.remove('khata-temp-print-mode');
+        restoreTheme?.();
+      };
+
+      if (window.electronAPI?.previewPDF) {
+        if (document.body.inert) {
+          cleanup();
+          return;
+        }
+        document.body.inert = true;
+        try {
+          const result = await window.electronAPI.previewPDF({ landscape: false });
+          if (result?.status === 'error') {
+            alert('پرنٹ پیش منظر نہیں کھل سکا۔ دوبارہ کوشش کریں۔');
+          }
+          return result;
+        } catch (_) {
+          alert('پرنٹ پیش منظر نہیں کھل سکا۔ دوبارہ کوشش کریں۔');
+        } finally {
+          document.body.inert = false;
+          cleanup();
+        }
+        return;
+      }
+
+      try {
         window.print();
-        setTimeout(cleanup, 1500);
+      } finally {
+        cleanup();
       }
     }
 
     function exportTempLedgerExcel() {
+      if (typeof exportSheet !== 'function') return;
       const list = getTempLedger();
-      const rows = list.map((item, idx) => {
+      if (!list.length) {
+        alert('ایکسپورٹ کرنے کے لیے کوئی عارضی اندراج موجود نہیں ہے۔');
+        return;
+      }
+      let sumTotal = 0n, sumPaid = 0n, sumRem = 0n;
+      const dataRows = list.map((item, idx) => {
         const sum = computeTempSummary(item);
+        sumTotal += sum.total;
+        sumPaid += sum.paid;
+        sumRem += sum.remaining;
         return [
           idx + 1,
           item.date,
@@ -2535,20 +2576,18 @@
           item.mobile || '',
           item.type === 'receivable' ? 'لینا ہے (وصولی)' : 'دینا ہے (ادائیگی)',
           item.note || '',
-          minorToDecimalString(sum.total),
-          minorToDecimalString(sum.paid),
-          minorToDecimalString(sum.remaining),
+          { number: minorToDecimalString(sum.total) },
+          { number: minorToDecimalString(sum.paid) },
+          { number: minorToDecimalString(sum.remaining) },
           sum.status === 'settled' ? 'مکمل' : sum.status === 'partial' ? 'آدھی' : 'باقی'
         ];
       });
-      if (typeof exportSheet === 'function') {
-        exportSheet(
-          `Aarzi-LenDen-${getToday()}`,
-          'عارضی لین دین',
-          ['#', 'تاریخ', 'نام', 'موبائیل', 'قسم', 'تفصیل', 'کل رقم', 'وصول / ادا', 'باقی رقم', 'حالت'],
-          rows
-        );
-      }
+      const sheetRows = [
+        ['#', 'تاریخ', 'نام', 'موبائیل', 'قسم', 'تفصیل', 'کل رقم', 'وصول / ادا', 'باقی رقم', 'حالت'],
+        ...dataRows,
+        ['', '', 'کل میزان', '', '', '', { number: minorToDecimalString(sumTotal) }, { number: minorToDecimalString(sumPaid) }, { number: minorToDecimalString(sumRem) }, '']
+      ];
+      exportSheet(sheetRows, `عارضی_لین_دین_${getToday()}.xlsx`);
     }
 
     $('btn-temp-add')?.addEventListener('click', () => openTempEntryDialog(null));
@@ -2592,6 +2631,12 @@
       if (id) {
         const existing = list.find(x => x.id === id);
         if (existing) {
+          const existingSum = computeTempSummary(existing);
+          if (amt < existingSum.paid) {
+            errEl.textContent = `کل رقم پہلے سے وصول/ادا شدہ رقم (${formatAmount(existingSum.paid, { withDecimals: existingSum.hasDec })}) سے کم نہیں ہو سکتی۔`;
+            $('temp-entry-amount').focus();
+            return;
+          }
           existing.name = name;
           existing.mobile = mobile;
           existing.type = type;
