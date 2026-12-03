@@ -1759,7 +1759,7 @@
       input.addEventListener(field === 'branch' ? 'change' : 'input', accept); input.addEventListener('compositionend', () => accept());
       if (field === 'branch') { input.addEventListener('change', () => { if (input._prevVal !== undefined && input._prevVal !== input.value) { recordHistory(row, 'branch', input._prevVal, input.value); input._prevVal = input.value; } }); }
       input.addEventListener('keydown', e => {
-        if ((e.ctrlKey || e.metaKey) && (e.key === 'd' || e.key === 'D') && !e.shiftKey && !e.altKey) {
+        if ((e.ctrlKey || e.metaKey) && (e.code === 'KeyD' || e.key === 'd' || e.key === 'D') && !e.shiftKey && !e.altKey) {
           e.preventDefault();
           const visible = state.rows.filter(r => matches(r) || (!populated(r) && rowNodes.has(r.id)));
           const curIdx = visible.indexOf(row);
@@ -3480,38 +3480,65 @@
     // The app shell is hidden until login, so re-measure once it becomes visible.
     window.addEventListener('hisaab:unlocked', syncTopNavH);
   }
+  const isAuthLockedScreen = () => {
+    const ov = $('auth-overlay');
+    return Boolean(document.body.inert || document.body.classList.contains('auth-startup-pending') || (ov && !ov.hidden));
+  };
   window.addEventListener('keydown', e => {
-    if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P')) { e.preventDefault(); $('print').click(); }
-    if ((e.ctrlKey || e.metaKey) && (e.key === 'l' || e.key === 'L') && !e.shiftKey) {
-      e.preventDefault();
-      if (window.HisaabAuth) {
-        window.HisaabAuth.lock('App locked by user.');
-        return;
+    if (isAuthLockedScreen()) return;
+    const ctrl = e.ctrlKey || e.metaKey;
+    const code = e.code || '';
+    const keyLower = (e.key || '').toLowerCase();
+
+    if (ctrl && !e.altKey && !e.shiftKey) {
+      if (code === 'KeyP' || keyLower === 'p') { e.preventDefault(); $('print').click(); return; }
+      if (code === 'KeyL' || keyLower === 'l') {
+        e.preventDefault();
+        if (window.HisaabAuth) {
+          window.HisaabAuth.lock('App locked by user.');
+          return;
+        }
+      }
+      // Web-app parity for desktop shortcuts (safe on both Urdu & English keyboard layouts)
+      if (!window.electronAPI?.onMenuAction) {
+        if (code === 'KeyS' || keyLower === 's') { e.preventDefault(); if (!journalController?.isActive()) openSummary(); return; }
+        if (code === 'KeyE' || keyLower === 'e') {
+          e.preventDefault();
+          if (journalController?.isActive()) journalController.exportExcel();
+          else if (khataController?.isActive()) khataController.exportExcel();
+          else $('export-open').click();
+          return;
+        }
+        if (code === 'KeyM' || keyLower === 'm') { e.preventDefault(); openBranches(); return; }
       }
     }
-    if (e.altKey && !e.ctrlKey && !e.metaKey && !journalController?.isActive() && !khataController?.isActive()) {
-      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    if (e.altKey && !ctrl && !journalController?.isActive() && !khataController?.isActive()) {
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || code === 'ArrowLeft' || code === 'ArrowRight') {
         const tabs = Array.from($('party-tabs')?.querySelectorAll('.party-tab') || []);
         if (tabs.length > 1) {
           e.preventDefault();
           const curIdx = tabs.findIndex(t => t.classList.contains('active'));
-          const step = e.key === 'ArrowLeft' ? 1 : -1;
+          const step = (e.key === 'ArrowLeft' || code === 'ArrowLeft') ? 1 : -1;
           const nextTab = tabs[(curIdx + step + tabs.length) % tabs.length];
           if (nextTab) { nextTab.click(); nextTab.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
         }
-      } else if (/^[0-9]$/.test(e.key)) {
-        const tabs = Array.from($('party-tabs')?.querySelectorAll('.party-tab') || []);
-        const target = tabs[Number(e.key)];
-        if (target) {
-          e.preventDefault();
-          target.click();
-          target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      } else {
+        const digitMatch = code.match(/^(?:Digit|Numpad)([0-9])$/) || (e.key || '').match(/^([0-9])$/);
+        if (digitMatch) {
+          const tabs = Array.from($('party-tabs')?.querySelectorAll('.party-tab') || []);
+          const target = tabs[Number(digitMatch[1])];
+          if (target) {
+            e.preventDefault();
+            target.click();
+            target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+          }
         }
       }
     }
   });
   if (window.electronAPI?.onMenuAction) {
     window.electronAPI.onMenuAction(action => {
+      if (isAuthLockedScreen()) return;
       if (action === 'add-row') add();
       else if (action === 'print') $('print').click();
       else if (action === 'export') { if (journalController?.isActive()) journalController.exportExcel(); else if (khataController?.isActive()) khataController.exportExcel(); else $('export-open').click(); }

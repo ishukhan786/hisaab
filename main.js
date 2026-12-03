@@ -668,48 +668,55 @@ function createWindow() {
   mainWindow.setMenu(null);
   mainWindow.setMenuBarVisibility(false);
 
+  mainWindow.on('focus', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.focus();
+    }
+  });
+
   mainWindow.webContents.on('before-input-event', (event, input) => {
     if (input.type !== 'keyDown' || !mainWindow || mainWindow.isDestroyed()) return;
     const key = (input.key || '').toLowerCase();
+    const code = input.code || '';
     const ctrl = input.control || input.meta;
 
-    if (key === 'f11' && !ctrl && !input.alt) {
+    if ((code === 'F11' || key === 'f11') && !ctrl && !input.alt) {
       event.preventDefault();
       mainWindow.setFullScreen(!mainWindow.isFullScreen());
       return;
     }
     if (!ctrl || input.alt) return;
 
-    if (key === 'n' && !input.shift) {
+    if ((code === 'KeyN' || key === 'n') && !input.shift) {
       event.preventDefault();
       sendAction('add-row');
-    } else if (key === 'p' && !input.shift) {
+    } else if ((code === 'KeyP' || key === 'p') && !input.shift) {
       event.preventDefault();
       sendAction('print');
-    } else if (key === 'e' && !input.shift) {
+    } else if ((code === 'KeyE' || key === 'e') && !input.shift) {
       event.preventDefault();
       sendAction('export');
-    } else if (key === 's' && !input.shift) {
+    } else if ((code === 'KeyS' || key === 's') && !input.shift) {
       event.preventDefault();
       sendAction('summary');
-    } else if (key === 'm' && !input.shift) {
+    } else if ((code === 'KeyM' || key === 'm') && !input.shift) {
       event.preventDefault();
       sendAction('branches');
-    } else if (key === 'r' && !input.shift) {
+    } else if ((code === 'KeyR' || key === 'r') && !input.shift) {
       event.preventDefault();
       sendAction('reset-filters');
-    } else if (key === 'r' && input.shift) {
+    } else if ((code === 'KeyR' || key === 'r') && input.shift) {
       event.preventDefault();
       mainWindow.webContents.reloadIgnoringCache();
-    } else if (key === '=' || key === '+') {
+    } else if (code === 'Equal' || code === 'NumpadAdd' || key === '=' || key === '+') {
       event.preventDefault();
       const lvl = mainWindow.webContents.getZoomLevel();
       mainWindow.webContents.setZoomLevel(Math.min(3, lvl + 0.5));
-    } else if (key === '-') {
+    } else if (code === 'Minus' || code === 'NumpadSubtract' || key === '-') {
       event.preventDefault();
       const lvl = mainWindow.webContents.getZoomLevel();
       mainWindow.webContents.setZoomLevel(Math.max(-3, lvl - 0.5));
-    } else if (key === '0') {
+    } else if (code === 'Digit0' || code === 'Numpad0' || key === '0') {
       event.preventDefault();
       mainWindow.webContents.setZoomLevel(0);
     }

@@ -136,7 +136,7 @@
   });
 
   window.addEventListener('keydown', e => {
-    if (e.altKey && (e.key === 't' || e.key === 'T') && !e.ctrlKey && !e.metaKey) {
+    if (e.altKey && (e.code === 'KeyT' || e.key === 't' || e.key === 'T') && !e.ctrlKey && !e.metaKey) {
       e.preventDefault();
       toggleTheme();
     }
@@ -436,13 +436,14 @@
   if (sClose) sClose.onclick = () => sDialog?.close();
 
   window.addEventListener('keydown', e => {
-    if (document.body.inert) return;
-    if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
+    const authOv = document.getElementById('auth-overlay');
+    if (document.body.inert || (authOv && !authOv.hidden)) return;
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.code === 'KeyK' || e.key === 'k' || e.key === 'K')) {
       e.preventDefault();
       openQuickJump();
       return;
     }
-    if (e.key === '?' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if ((e.key === '?' || e.key === '؟') && !e.ctrlKey && !e.metaKey && !e.altKey) {
       const tag = document.activeElement?.tagName;
       if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') {
         e.preventDefault();
@@ -654,7 +655,9 @@
   });
 
   window.addEventListener('keydown', e => {
-    if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'm' || e.key === 'M')) {
+    const authOv = document.getElementById('auth-overlay');
+    if (document.body.inert || (authOv && !authOv.hidden)) return;
+    if (e.altKey && !e.ctrlKey && !e.metaKey && (e.code === 'KeyM' || e.key === 'm' || e.key === 'M')) {
       if (registerPage.hidden) return;
       e.preventDefault();
       btn.click();
