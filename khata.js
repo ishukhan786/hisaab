@@ -50,10 +50,13 @@
    * @param {string} v
    * @returns {string}
    */
-  const formatAllah = v => String(v).replace(
-    /(^|[\s\u060C\u06D4()\-]|عبد|ء|و|ب)الل[\u0651\u0670]*[ہه](?=$|[\s\u060C\u06D4()\-])/g,
-    '$1\uFDF2'
-  );
+  const formatAllah = v => String(v)
+    .replace(/[۰-۹]/g, c => String(c.charCodeAt(0) - 1776))
+    .replace(/[٠-٩]/g, c => String(c.charCodeAt(0) - 1632))
+    .replace(
+      /(^|[\s\u060C\u06D4()\-]|عبد|ء|و|ب)الل[\u0651\u0670]*[ہه](?=$|[\s\u060C\u06D4()\-])/g,
+      '$1\uFDF2'
+    );
 
   /**
    * Formats numbers according to the Indian numeral grouping system.

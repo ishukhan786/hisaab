@@ -673,3 +673,29 @@
 
   syncUI();
 })();
+
+// Universal Urdu/Arabic -> English ASCII digits across every text input & textarea in the app
+(() => {
+  const toEnglishDigits = s => String(s)
+    .replace(/[۰-۹]/g, c => String(c.charCodeAt(0) - 1776))
+    .replace(/[٠-٩]/g, c => String(c.charCodeAt(0) - 1632));
+  const skipTypes = new Set(['password', 'date', 'checkbox', 'radio', 'file', 'hidden', 'range', 'color']);
+  function normalizeFieldDigits(e) {
+    if (e?.isComposing) return;
+    const el = e?.target;
+    if (!el || (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA')) return;
+    if (el.tagName === 'INPUT' && skipTypes.has((el.type || 'text').toLowerCase())) return;
+    const val = el.value;
+    if (!val || !/[۰-۹٠-٩]/.test(val)) return;
+    const next = toEnglishDigits(val);
+    if (next === val) return;
+    const start = el.selectionStart;
+    const end = el.selectionEnd;
+    el.value = next;
+    if (start !== null && typeof el.setSelectionRange === 'function') {
+      try { el.setSelectionRange(start, end); } catch (_) {}
+    }
+  }
+  document.addEventListener('input', normalizeFieldDigits, true);
+  document.addEventListener('compositionend', normalizeFieldDigits, true);
+})();

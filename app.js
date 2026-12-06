@@ -26,7 +26,7 @@
   const moneyFields = ['balance', 'aed', 'pkr'];
   /* FIX-14: populated checks transactional fields (branch excluded to prevent draft loops) */
   const populated = r => ['sender', 'mobile', 'receiver', 'place', ...moneyFields].some(f => typeof r[f] === 'string' && r[f].trim());
-  const formatAllah = value => String(value).replace(/(^|[\s\u060C\u06D4()\-]|\u0639\u0628\u062F|\u0621)\u0627\u0644\u0644[\u0651\u0670]*[\u06C1\u0647](?=$|[\s\u060C\u06D4()\-])/g, '$1\uFDF2');
+  const formatAllah = value => String(value).replace(/[۰-۹]/g, c => String(c.charCodeAt(0) - 1776)).replace(/[٠-٩]/g, c => String(c.charCodeAt(0) - 1632)).replace(/(^|[\s\u060C\u06D4()\-]|\u0639\u0628\u062F|\u0621)\u0627\u0644\u0644[\u0651\u0670]*[\u06C1\u0647](?=$|[\s\u060C\u06D4()\-])/g, '$1\uFDF2');
   const cleanName = value => formatAllah(value).trim().replace(/\s+/g, ' ');
   const nameKey = value => cleanName(value).toLocaleLowerCase();
   const uid = () => crypto.randomUUID();
@@ -1657,7 +1657,7 @@
         if (field === 'branch' && input.value === '__new_party__') { input.value = row.branch; openBranches(row); return; }
         const wasPopulated = populated(row);
         if (moneyFields.includes(field) || field === 'mobile') { const value = englishDigits(input.value); if (value !== input.value) { const start = input.selectionStart, end = input.selectionEnd; input.value = value; if (start !== null) input.setSelectionRange(start, end); } }
-        if (isText) { const value = formatAllah(input.value); if (value !== input.value) { const pos = input.selectionStart, diff = value.length - input.value.length; input.value = value; if (pos !== null) { const nextPos = Math.max(0, pos + diff); input.setSelectionRange(nextPos, nextPos); } } }
+        if (isText) { const value = formatAllah(englishDigits(input.value)); if (value !== input.value) { const pos = input.selectionStart, diff = value.length - input.value.length; input.value = value; if (pos !== null) { const nextPos = Math.max(0, pos + diff); input.setSelectionRange(nextPos, nextPos); } } }
         row[field] = input.value;
         if (isText) adjustHeight(input);
         if (!row.entryDate) row.entryDate = state.date || today();
@@ -1708,7 +1708,7 @@
                         cleanVal = matchedBranch;
                       }
                     } else if (['sender', 'receiver', 'place'].includes(targetField)) {
-                      cleanVal = formatAllah(cleanVal);
+                      cleanVal = formatAllah(englishDigits(cleanVal));
                     } else if (targetField === 'mobile') {
                       cleanVal = englishDigits(cleanVal);
                     } else if (moneyFields.includes(targetField)) {
@@ -1740,7 +1740,7 @@
         e.preventDefault();
         let cleaned = pasteData.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
         if (isText) {
-          cleaned = formatAllah(cleaned.trim().replace(/\n+/g, ' '));
+          cleaned = formatAllah(englishDigits(cleaned.trim().replace(/\n+/g, ' ')));
         } else if (field === 'mobile') {
           cleaned = englishDigits(cleaned.trim().replace(/\n+/g, ''));
         } else if (moneyFields.includes(field)) {
