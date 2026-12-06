@@ -1353,7 +1353,8 @@
       calcPkrEl.textContent = '—';
       banner.className = 'audit-status-banner neutral';
       icon.textContent = 'ℹ️';
-      text.textContent = 'روپیہ اور افغانی کی انٹریاں یکجا ہیں؛ درست ریٹ جانچ پڑتال کے لیے مخصوص پارٹی کا ٹیب منتخب کریں۔';
+      text.textContent = 'پارٹی منتخب کریں';
+      text.hidden = false;
       badge.hidden = true;
       return;
     }
@@ -1362,7 +1363,8 @@
       calcPkrEl.textContent = '—';
       banner.className = 'audit-status-banner neutral';
       icon.textContent = 'ℹ️';
-      text.textContent = count ? 'جانچ پڑتال مکمل کرنے کے لیے اوپر ریٹ (Rate) درج کریں۔' : 'جانچ پڑتال کے لیے کوئی انٹری موجود نہیں ہے۔';
+      text.textContent = count ? 'ریٹ درج کریں' : 'کوئی انٹری نہیں';
+      text.hidden = false;
       badge.hidden = true;
       return;
     }
@@ -1376,23 +1378,33 @@
     if (count === 0) {
       banner.className = 'audit-status-banner neutral';
       icon.textContent = 'ℹ️';
-      text.textContent = 'کوئی انٹری موجود نہیں ہے۔';
+      text.textContent = 'کوئی انٹری نہیں';
+      text.hidden = false;
       badge.hidden = true;
     } else if (absDiff === 0n) {
       banner.className = 'audit-status-banner success';
       icon.textContent = '✅';
-      text.textContent = `ماشاءاللہ! تمام ${count} اندراجات کی جانچ پڑتال 100% درست اور برابر ہے۔`;
+      text.textContent = '';
+      text.hidden = true;
       badge.hidden = false;
       badge.className = 'diff-badge success';
-      badge.textContent = '✓ بالکل برابر (0 فرق)';
+      badge.textContent = 'فرق: 0';
+    } else if (diff > 0n) {
+      banner.className = 'audit-status-banner danger';
+      icon.textContent = '▲';
+      text.textContent = '';
+      text.hidden = true;
+      badge.hidden = false;
+      badge.className = 'diff-badge danger';
+      badge.textContent = `فرق: +${formatted(absDiff)} ${currLabel}`;
     } else {
       banner.className = 'audit-status-banner warning';
-      icon.textContent = '⚠️';
-      const dirText = diff > 0n ? 'رجسٹر میں حسابی رقم سے زیادہ ہے' : 'رجسٹر میں حسابی رقم سے کم ہے';
-      text.textContent = `توجہ: رجسٹر اور حسابی رقم میں ${formatted(absDiff)} ${currLabel} کا فرق ہے۔ (${dirText})`;
+      icon.textContent = '▼';
+      text.textContent = '';
+      text.hidden = true;
       badge.hidden = false;
       badge.className = 'diff-badge warning';
-      badge.textContent = `فرق: ${diff > 0n ? '+' : '-'}${formatted(absDiff)} ${currLabel}`;
+      badge.textContent = `فرق: -${formatted(absDiff)} ${currLabel}`;
     }
   }
 
@@ -1414,12 +1426,31 @@
       }
     } catch (_) {}
 
+    function sanitizeDecimalField(el) {
+      let val = englishDigits(el.value).replace(/[^\d.]/g, '');
+      const dotIdx = val.indexOf('.');
+      if (dotIdx !== -1) {
+        val = val.slice(0, dotIdx + 1) + val.slice(dotIdx + 1).replace(/\./g, '');
+      }
+      if (val !== el.value) {
+        const pos = el.selectionStart;
+        const diff = val.length - el.value.length;
+        el.value = val;
+        if (pos !== null && typeof el.setSelectionRange === 'function') {
+          const nextPos = Math.max(0, pos + diff);
+          try { el.setSelectionRange(nextPos, nextPos); } catch (_) {}
+        }
+      }
+    }
+
     rateInput.addEventListener('input', () => {
+      sanitizeDecimalField(rateInput);
       try { localStorage.setItem('hisaab-audit-rate', rateInput.value); } catch (_) {}
       updateAuditPanel();
     });
 
     feeInput.addEventListener('input', () => {
+      sanitizeDecimalField(feeInput);
       try { localStorage.setItem('hisaab-audit-fee', feeInput.value); } catch (_) {}
       updateAuditPanel();
     });
@@ -1606,6 +1637,16 @@
     }
   }
 
+  const editingRowIds = new Set();
+  function isRowEditable(r, rLocked) {
+    if (rLocked) return false;
+    if (!populated(r)) return true;
+    return editingRowIds.has(r.id);
+  }
+  function setRowFieldsDisabled(tr, disabled) {
+    tr.querySelectorAll('input,select,textarea').forEach(el => { el.disabled = disabled; });
+  }
+
   /* FIX-16, FIX-17, FIX-18: decomposed applyFilter with DocumentFragment and debounced search */
   function applyFilter(keepFocus = false, forPrint = false) {
     if (filterDebounceTimer && !keepFocus) {
@@ -1670,11 +1711,17 @@
       const balInput = tr.querySelector('.bal-type-input');
       if (balInput) { const bAmt = integerAmount(r.balance); balInput.value = r.balanceType || ''; balInput.classList.toggle('visible', bAmt !== null && bAmt !== 0n); balInput.classList.toggle('has-value', !!(r.balanceType && r.balanceType.trim())); }
       const rLocked = isDayLocked(r.entryDate || state.date);
-      if (tr._locked !== rLocked) {
+      const isEditing = !rLocked && hasData && editingRowIds.has(r.id);
+      const fieldsDisabled = !isRowEditable(r, rLocked);
+      if (tr._locked !== rLocked || tr._fieldsDisabled !== fieldsDisabled || tr._isEditing !== isEditing) {
         tr.classList.toggle('row-locked', rLocked);
-        tr.querySelectorAll('input,select,textarea').forEach(el => { el.disabled = rLocked; });
+        tr.classList.toggle('row-readonly', !rLocked && hasData && !isEditing);
+        tr.classList.toggle('row-editing', isEditing);
+        setRowFieldsDisabled(tr, fieldsDisabled);
         const delBtn = tr.querySelector('.delete'); if (delBtn) delBtn.disabled = rLocked;
         tr._locked = rLocked;
+        tr._fieldsDisabled = fieldsDisabled;
+        tr._isEditing = isEditing;
       }
       const currency = partyCurrency(r.branch).toUpperCase();
       if (tr._currency !== currency) { const input = tr.querySelector('[data-field="pkr"]'); input.parentElement.dataset.currency = currency; input.setAttribute('aria-label', currency === 'AFN' ? 'افغانی' : 'روپیہ'); tr._currency = currency; }
@@ -1682,7 +1729,7 @@
       const match = matched && hasData ? findDuplicate(r) : null;
       const dup = match && duplicateAccepted.get(r.id) !== JSON.stringify([duplicateSignature(r), duplicateSignature(match.row)]) ? match : null;
       tr.classList.toggle('duplicate-row', !!dup);
-      const decoration = `${matched}|${val}|${dup?.index ?? ''}|${r.history?.length || 0}|${r.entryDate}|${day}`;
+      const decoration = `${matched}|${val}|${dup?.index ?? ''}|${r.history?.length || 0}|${r.entryDate}|${day}|${isEditing}|${rLocked}`;
       if (tr._decoration === decoration) return;
       tr._decoration = decoration;
       cell.replaceChildren();
@@ -1710,12 +1757,32 @@
         rCell.replaceChildren();
         if (matched && populated(r)) {
           const actWrap = document.createElement('div'); actWrap.className = 'row-action-btns no-print';
-          const receipt = document.createElement('button'); receipt.type = 'button'; receipt.className = 'receipt-btn no-print'; receipt.textContent = '🖨 رسید'; receipt.title = 'اس انٹری کی رسید پرنٹ کریں'; receipt.setAttribute('aria-label', 'انٹری ' + val + ' کی رسید');
-          receipt.onclick = e => { e.stopPropagation(); openReceipt(r, val); };
+          const editBtn = document.createElement('button');
+          editBtn.type = 'button';
+          editBtn.className = 'row-edit-btn no-print' + (isEditing ? ' is-editing' : '');
+          editBtn.textContent = isEditing ? '✓ محفوظ' : '✏️ ترمیم';
+          editBtn.title = isEditing ? 'ترمیم مکمل کریں اور قطار لاک کریں' : 'اس انٹری میں ترمیم کے لیے کلک کریں';
+          editBtn.setAttribute('aria-label', isEditing ? 'ترمیم محفوظ کریں' : 'انٹری ' + val + ' میں ترمیم کریں');
+          if (rLocked) editBtn.disabled = true;
+          editBtn.onclick = e => {
+            e.stopPropagation();
+            if (isDayLocked(r.entryDate || state.date)) return;
+            if (editingRowIds.has(r.id)) {
+              editingRowIds.delete(r.id);
+              save(true, true);
+              applyFilter(false);
+            } else {
+              editingRowIds.add(r.id);
+              applyFilter(false);
+              const targetTr = rowNodes.get(r.id);
+              const firstInput = targetTr?.querySelector('[data-field="sender"]');
+              if (firstInput) { firstInput.focus(); firstInput.select?.(); }
+            }
+          };
           const moveBtn = document.createElement('button'); moveBtn.type = 'button'; moveBtn.className = 'move-party-btn no-print'; moveBtn.textContent = '⇄'; moveBtn.title = 'اس انٹری کو دوسری پارٹی میں منتقل کریں'; moveBtn.setAttribute('aria-label', 'انٹری ' + val + ' دوسری پارٹی میں منتقل کریں');
-          if (isDayLocked(r.entryDate || state.date)) moveBtn.disabled = true;
+          if (rLocked) moveBtn.disabled = true;
           moveBtn.onclick = e => { e.stopPropagation(); openMovePartyDialog(r, val); };
-          actWrap.append(receipt, moveBtn);
+          actWrap.append(editBtn, moveBtn);
           rCell.append(actWrap);
         }
       }
@@ -1966,7 +2033,7 @@
       if (moneyFields.includes(field)) { input.className = 'amount'; input.inputMode = 'numeric'; input.placeholder = '0'; if (field === 'pkr') input.setAttribute('aria-label', partyCurrency(row.branch) === 'afn' ? 'افغانی' : 'روپیہ'); input.setCustomValidity(integerAmount(row[field]) === null ? 'رقم درست کریں' : ''); }
       if (field === 'mobile') { input.className = 'phone'; input.inputMode = 'tel'; }
       if (field === 'place') { input.className = 'place-input'; }
-      if (rLocked) input.disabled = true;
+      if (!isRowEditable(row, rLocked)) input.disabled = true;
       input.addEventListener('focus', () => { input._prevVal = input.value; });
       input.addEventListener('blur', () => {
         flushFilterDebounce();
@@ -1984,6 +2051,7 @@
         if (moneyFields.includes(field) || field === 'mobile') { const value = englishDigits(input.value); if (value !== input.value) { const start = input.selectionStart, end = input.selectionEnd; input.value = value; if (start !== null) input.setSelectionRange(start, end); } }
         if (isText) { const value = formatAllah(englishDigits(input.value)); if (value !== input.value) { const pos = input.selectionStart, diff = value.length - input.value.length; input.value = value; if (pos !== null) { const nextPos = Math.max(0, pos + diff); input.setSelectionRange(nextPos, nextPos); } } }
         row[field] = input.value;
+        if (!wasPopulated && populated(row)) editingRowIds.add(row.id);
         tr._dirty = true;
         markRowDirty(row);
         if (isText) adjustHeight(input);
@@ -2114,7 +2182,15 @@
       if (balTypeInput) td.append(balTypeInput);
       tr.append(td);
     });
-    tr.addEventListener('focusout', () => setTimeout(() => { if (tr._dirty && !tr.contains(document.activeElement)) { tr._dirty = false; applyFilter(true); } }, 0));
+    tr.addEventListener('focusout', () => setTimeout(() => {
+      if (!tr.contains(document.activeElement)) {
+        const wasEditing = editingRowIds.delete(row.id);
+        if (tr._dirty || wasEditing) {
+          tr._dirty = false;
+          applyFilter(false);
+        }
+      }
+    }, 0));
     const tdWords = document.createElement('td'); tdWords.className = 'col-words print-only'; tr.append(tdWords);
     const tdReceipt = document.createElement('td'); tdReceipt.className = 'col-receipt no-print'; tr.append(tdReceipt);
     const td = document.createElement('td'); td.className = 'no-print'; const del = document.createElement('button'); del.type = 'button'; del.className = 'delete'; del.textContent = '×'; del.title = 'انٹری حذف کریں'; del.setAttribute('aria-label', 'انٹری حذف کریں');
@@ -2127,6 +2203,7 @@
       if (populated(row)) {
         if (typeof confirm === 'function' && !confirm('کیا آپ واقعی یہ انٹری حذف کرنا چاہتے ہیں؟')) return;
       }
+      editingRowIds.delete(row.id);
       state.rows.splice(index, 1);
       render();
       save(true);
