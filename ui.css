@@ -11446,6 +11446,21 @@ html[data-theme="dark"] .party-date-dialog .btn-party-reset:hover {
   }
 }
 
+/* =========================================================================
+   HIGH-PERFORMANCE SCREEN RENDERING CONTAINMENT (1,000,000+ entries)
+   ========================================================================= */
+@media screen {
+  #rows > tr,
+  #journal-rows > tr,
+  #khata-dir-rows > tr,
+  #khata-ledger-rows > tr,
+  #temp-ledger-rows > tr {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 44px;
+    contain: style;
+  }
+}
+
 
 
 

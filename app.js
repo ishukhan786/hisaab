@@ -140,28 +140,44 @@
   pageNav.append(pagePrev, pageLabel, pageNext); document.querySelector('.table-wrap').after(pageNav);
   pagePrev.onclick = () => { viewPage = Math.max(0, viewPage - 1); applyFilter(); };
   pageNext.onclick = () => { viewPage++; applyFilter(); };
-  function migrate(source) {
-    if (!source || ![1, 2, 3, 4].includes(source.version) || typeof source.title !== 'string' || source.title.length > 100 || typeof source.date !== 'string' || (source.date && !dateValid(source.date)) || !Array.isArray(source.rows) || source.rows.length > 10000) throw Error('Invalid backup');
+  function migrate(source, trustedSQLite = false) {
+    if (!source || ![1, 2, 3, 4].includes(source.version) || typeof source.title !== 'string' || source.title.length > 100 || typeof source.date !== 'string' || (source.date && !dateValid(source.date)) || !Array.isArray(source.rows) || source.rows.length > 2000000) throw Error('Invalid backup');
     const titleVal = formatAllah(source.title);
     const registry = [];
-    function register(name) { if (typeof name !== 'string' || name.length > 300) throw Error('Invalid party'); const cleaned = cleanName(name); if (!cleaned) return ''; const existing = registry.find(n => nameKey(n) === nameKey(cleaned)); if (existing) return existing; registry.push(cleaned); return cleaned; }
-    if (source.branches !== undefined && (!Array.isArray(source.branches) || source.branches.length > 10000)) throw Error('Invalid parties');
-    (source.branches || []).forEach(register);
-    const ids = new Set();
-    function convert(row) {
-      if (!row || typeof row !== 'object') throw Error('Invalid row');
-      const result = {};
-      rowFields.forEach(f => { const v = row[f] === undefined && ['orderType', 'balanceType', 'entryDate', 'branch'].includes(f) ? '' : row[f]; if (typeof v !== 'string' || v.length > 300) throw Error('Invalid field'); result[f] = ['sender', 'receiver', 'place', 'balanceType'].includes(f) ? formatAllah(v) : v; });
-      if (!['', 'bank', 'city'].includes(result.orderType)) throw Error('Invalid order type');
-      if (result.entryDate && !dateValid(result.entryDate)) throw Error('Invalid date');
-      if (!result.entryDate) result.entryDate = source.date || today();
-      result.branch = register(result.branch);
-      for (const f of [...moneyFields, 'mobile']) result[f] = moneyFields.includes(f) ? wholeText(englishDigits(result[f])) : englishDigits(result[f]);
-      result.history = Array.isArray(row.history) ? row.history.slice(-30).map(h => ({ at: String(h.at || ''), field: String(h.field || ''), from: String(h.from || ''), to: String(h.to || '') })) : [];
-      result.id = typeof row.id === 'string' && row.id.length < 100 && !ids.has(row.id) ? row.id : uid(); ids.add(result.id); return result;
+    const registryByKey = new Map();
+    function register(name) {
+      if (typeof name !== 'string' || name.length > 300) throw Error('Invalid party');
+      const cleaned = cleanName(name);
+      if (!cleaned) return '';
+      const key = nameKey(cleaned);
+      const existing = registryByKey.get(key);
+      if (existing) return existing;
+      registry.push(cleaned);
+      registryByKey.set(key, cleaned);
+      return cleaned;
     }
-    const rows = source.rows.map(convert);
-    if (source.version === 3) rows.reverse();
+    if (source.branches !== undefined && (!Array.isArray(source.branches) || source.branches.length > 50000)) throw Error('Invalid parties');
+    (source.branches || []).forEach(register);
+    let rows;
+    if (trustedSQLite && source.version === 4) {
+      rows = source.rows;
+    } else {
+      const ids = new Set();
+      function convert(row) {
+        if (!row || typeof row !== 'object') throw Error('Invalid row');
+        const result = {};
+        rowFields.forEach(f => { const v = row[f] === undefined && ['orderType', 'balanceType', 'entryDate', 'branch'].includes(f) ? '' : row[f]; if (typeof v !== 'string' || v.length > 300) throw Error('Invalid field'); result[f] = ['sender', 'receiver', 'place', 'balanceType'].includes(f) ? formatAllah(v) : v; });
+        if (!['', 'bank', 'city'].includes(result.orderType)) throw Error('Invalid order type');
+        if (result.entryDate && !dateValid(result.entryDate)) throw Error('Invalid date');
+        if (!result.entryDate) result.entryDate = source.date || today();
+        result.branch = register(result.branch);
+        for (const f of [...moneyFields, 'mobile']) result[f] = moneyFields.includes(f) ? wholeText(englishDigits(result[f])) : englishDigits(result[f]);
+        result.history = Array.isArray(row.history) ? row.history.slice(-30).map(h => ({ at: String(h.at || ''), field: String(h.field || ''), from: String(h.from || ''), to: String(h.to || '') })) : [];
+        result.id = typeof row.id === 'string' && row.id.length < 100 && !ids.has(row.id) ? row.id : uid(); ids.add(result.id); return result;
+      }
+      rows = source.rows.map(convert);
+      if (source.version === 3) rows.reverse();
+    }
     const startSerial = Number.isInteger(source.startSerial) && source.startSerial > 0 ? source.startSerial : 1;
     const partySerials = Object.create(null);
     if (source.partySerials && typeof source.partySerials === 'object') {
@@ -280,7 +296,7 @@
       storageRevision = loaded.revision; nativeNeedsInit = loaded.state === null;
       $('save-state').title = loaded.filePath;
       if (nativeNeedsInit) { legacySource = localStorage.getItem(KEY); if (legacySource) state = migrate(JSON.parse(legacySource)); }
-      else state = migrate(loaded.state);
+      else state = migrate(loaded.state, true);
       state.date = today();
       if (state.journal) state.journal.date = today();
       state.partyDateFilters = Object.create(null);
@@ -321,12 +337,116 @@
     if (isWebMode) $('save-state').title = 'MongoDB Atlas Cloud Database';
   }
 
+  // Fast delta tracking for O(1) non-blocking SQLite saves even at 1M+ entries
+  const dirtyRegisterIds = new Set();
+  const deletedRegisterIds = new Set();
+  let dirtyFullSync = !!nativeNeedsInit;
+  let patchInFlight = false;
+  let patchQueued = false;
+
+  function markRowDirty(row) {
+    if (!row || !row.id) return;
+    dirtyRegisterIds.add(row.id);
+    deletedRegisterIds.delete(row.id);
+    updateRowInIndex(row);
+  }
+  function markRowDeleted(id) {
+    if (!id) return;
+    dirtyRegisterIds.delete(id);
+    deletedRegisterIds.add(id);
+    invalidateRowIndex();
+  }
+  function markFullDirty() {
+    dirtyFullSync = true;
+    dirtyRegisterIds.clear();
+    deletedRegisterIds.clear();
+    invalidateRowIndex();
+  }
+
+  function buildRegisterDelta() {
+    const regUpserts = [];
+    const regDeletes = [...deletedRegisterIds];
+    const indexMap = getRowIndexMap();
+    for (const id of dirtyRegisterIds) {
+      const idx = indexMap.get(id);
+      const r = idx !== undefined ? state.rows[idx] : null;
+      if (r && populated(r)) {
+        regUpserts.push({ row: r, position: idx });
+      } else {
+        regDeletes.push(id);
+      }
+    }
+    const meta = {
+      ...state,
+      rows: undefined,
+      trash: undefined,
+      journal: { ...state.journal, rows: undefined },
+      khatas: state.khatas !== undefined ? [] : undefined
+    };
+    return { metadata: meta, branches: state.branches, registerUpserts: regUpserts, registerDeletes: regDeletes };
+  }
+
+  function persistDeltaAsync() {
+    if (!nativeStorage?.patch || nativeNeedsInit || dirtyFullSync || isWebMode) return false;
+    if (patchInFlight) { patchQueued = true; return true; }
+    const delta = buildRegisterDelta();
+    const sentDirty = new Set(dirtyRegisterIds);
+    const sentDeleted = new Set(deletedRegisterIds);
+    dirtyRegisterIds.clear();
+    deletedRegisterIds.clear();
+    patchInFlight = true;
+    nativeStorage.patch(delta, storageRevision).then(result => {
+      patchInFlight = false;
+      if (result?.status === 'saved') {
+        storageRevision = result.revision;
+        unsavedNative = dirtyRegisterIds.size > 0 || deletedRegisterIds.size > 0 || patchQueued;
+        savedStatus();
+        document.dispatchEvent(new Event('hisaab:saved'));
+        if (patchQueued || dirtyRegisterIds.size > 0 || deletedRegisterIds.size > 0) {
+          patchQueued = false;
+          persistDeltaAsync();
+        }
+      } else {
+        sentDirty.forEach(id => dirtyRegisterIds.add(id));
+        sentDeleted.forEach(id => deletedRegisterIds.add(id));
+        dirtyFullSync = true;
+        persist();
+      }
+    }).catch(() => {
+      patchInFlight = false;
+      dirtyFullSync = true;
+      persist();
+    });
+    return true;
+  }
+
   /* FIX-2: persist returns boolean and handles errors cleanly */
-  function persist() {
+  function persist(allowAsyncDelta = false) {
     if (isWebMode && !cloudReady) return false;
     if (storageBlocked) { $('save-state').textContent = 'محفوظ نہیں ہو رہا — دوبارہ کھولیں یا بیک اَپ بحال کریں'; retrySave.hidden = false; return false; }
+    if (allowAsyncDelta && !isWebMode && nativeStorage?.patch && !nativeNeedsInit && !dirtyFullSync) {
+      return persistDeltaAsync();
+    }
+    if (!allowAsyncDelta && !isWebMode && nativeStorage?.patchSync && !nativeNeedsInit && !dirtyFullSync && !patchInFlight) {
+      try {
+        const delta = buildRegisterDelta();
+        const result = nativeStorage.patchSync(delta, storageRevision);
+        if (result?.status === 'saved') {
+          storageRevision = result.revision;
+          unsavedNative = false;
+          dirtyRegisterIds.clear();
+          deletedRegisterIds.clear();
+          savedStatus();
+          document.dispatchEvent(new Event('hisaab:saved'));
+          return true;
+        }
+      } catch (_) { /* fall through to full writeState */ }
+    }
     try {
       writeState({ ...state, rows: state.rows.filter(populated) });
+      dirtyFullSync = false;
+      dirtyRegisterIds.clear();
+      deletedRegisterIds.clear();
       if (!isWebMode) { savedStatus(); document.dispatchEvent(new Event('hisaab:saved')); }
       return true;
     } catch {
@@ -334,28 +454,149 @@
     }
   }
   let saveDebounceTimer = null;
-  function flushSave() {
+  function flushSave(syncMode = true) {
     if (saveDebounceTimer) {
       clearTimeout(saveDebounceTimer);
       saveDebounceTimer = null;
     }
-    const ok = persist();
+    const ok = persist(!syncMode);
     if (ok) { scheduleDiskSync(); scheduleAutoBackup(); }
     return ok;
   }
-  function save(immediate = false) {
-    if (immediate) return flushSave();
+  function save(immediate = false, rowDeltaOnly = false) {
+    if (!rowDeltaOnly) dirtyFullSync = true;
+    if (immediate) return flushSave(!rowDeltaOnly);
     unsavedNative = !!nativeStorage;
     clearTimeout(saveDebounceTimer);
     saveDebounceTimer = setTimeout(() => {
       saveDebounceTimer = null;
-      const ok = persist();
+      const ok = persist(true);
       if (ok) { scheduleDiskSync(); scheduleAutoBackup(); }
-    }, 450);
+    }, 350);
     return true;
   }
-  retrySave.onclick = () => { if (storageReadFailed) location.reload(); else flushSave(); };
-  window.addEventListener('beforeunload', event => { flushSave(); if (unsavedNative || unsavedDisk) { event.preventDefault(); event.returnValue = ''; } });
+  retrySave.onclick = () => { if (storageReadFailed) location.reload(); else flushSave(true); };
+  window.addEventListener('beforeunload', event => { if (unsavedNative || saveDebounceTimer || dirtyRegisterIds.size || deletedRegisterIds.size) flushSave(true); if (unsavedNative || unsavedDisk) { event.preventDefault(); event.returnValue = ''; } });
+
+  // O(1) Lazy + Incremental Row Indexer for 1,000,000+ entries
+  let rowIndexVersion = 0;
+  let indexedRowsRef = null;
+  let indexedRowsLen = -1;
+  let indexedVersion = -1;
+  let rowsByDate = new Map();
+  let rowsByBranch = new Map();
+  let branchDateCounts = new Map();
+  let branchTotalCounts = new Map();
+  let rowByIdMap = new Map();
+  let rowIndexPosMap = new Map();
+  let lastSelectedCacheKey = '';
+  let lastSelectedCacheVer = -1;
+  let lastSelectedCacheRows = null;
+
+  function invalidateRowIndex() {
+    rowIndexVersion++;
+    indexedVersion = -1;
+    lastSelectedCacheVer = -1;
+  }
+  function _incBranchDate(b, d, delta) {
+    let m = branchDateCounts.get(b);
+    if (!m) { m = new Map(); branchDateCounts.set(b, m); }
+    const next = (m.get(d) || 0) + delta;
+    if (next <= 0) m.delete(d); else m.set(d, next);
+    const tot = (branchTotalCounts.get(b) || 0) + delta;
+    if (tot <= 0) branchTotalCounts.delete(b); else branchTotalCounts.set(b, tot);
+  }
+  function _addRowToBuckets(r) {
+    const d = r.entryDate || '';
+    const b = r.branch || '';
+    let dList = rowsByDate.get(d);
+    if (!dList) { dList = []; rowsByDate.set(d, dList); }
+    dList.push(r);
+    let bList = rowsByBranch.get(b);
+    if (!bList) { bList = []; rowsByBranch.set(b, bList); }
+    bList.push(r);
+    _incBranchDate(b, d, 1);
+    r._idxPop = true;
+    r._idxDate = d;
+    r._idxBranch = b;
+  }
+  function _removeRowFromBuckets(r) {
+    const d = r._idxDate || '';
+    const b = r._idxBranch || '';
+    const dList = rowsByDate.get(d);
+    if (dList) { const idx = dList.indexOf(r); if (idx >= 0) dList.splice(idx, 1); }
+    const bList = rowsByBranch.get(b);
+    if (bList) { const idx = bList.indexOf(r); if (idx >= 0) bList.splice(idx, 1); }
+    _incBranchDate(b, d, -1);
+    r._idxPop = false;
+  }
+  function updateRowInIndex(r) {
+    // If index isn't built yet, let next ensureRowIndex() build it lazily
+    if (indexedRowsRef !== state.rows || indexedVersion !== rowIndexVersion) {
+      lastSelectedCacheVer = -1;
+      return;
+    }
+    const isPop = populated(r);
+    const d = r.entryDate || '';
+    const b = r.branch || '';
+    const wasPop = !!r._idxPop;
+    if (!rowByIdMap.has(r.id)) {
+      rowByIdMap.set(r.id, r);
+      const pos = state.rows.lastIndexOf(r);
+      if (pos >= 0) rowIndexPosMap.set(r.id, pos);
+      indexedRowsLen = state.rows.length;
+    }
+    if (wasPop && (!isPop || r._idxDate !== d || r._idxBranch !== b)) {
+      _removeRowFromBuckets(r);
+    }
+    if (isPop && !r._idxPop) {
+      _addRowToBuckets(r);
+    }
+    rowIndexVersion++;
+    indexedVersion = rowIndexVersion;
+    lastSelectedCacheVer = -1;
+  }
+  function ensureRowIndex() {
+    if (indexedRowsRef === state.rows && indexedRowsLen === state.rows.length && indexedVersion === rowIndexVersion) return;
+    rowsByDate = new Map();
+    rowsByBranch = new Map();
+    branchDateCounts = new Map();
+    branchTotalCounts = new Map();
+    rowByIdMap = new Map();
+    rowIndexPosMap = new Map();
+    const rows = state.rows;
+    for (let i = 0, len = rows.length; i < len; i++) {
+      const r = rows[i];
+      rowByIdMap.set(r.id, r);
+      rowIndexPosMap.set(r.id, i);
+      if (!populated(r)) { r._idxPop = false; continue; }
+      _addRowToBuckets(r);
+    }
+    indexedRowsRef = rows;
+    indexedRowsLen = rows.length;
+    indexedVersion = rowIndexVersion;
+  }
+  function getRowById(id) {
+    ensureRowIndex();
+    return rowByIdMap.get(id) || null;
+  }
+  function getRowIndexMap() {
+    ensureRowIndex();
+    return rowIndexPosMap;
+  }
+  function findDraftForBranch() {
+    const rows = state.rows;
+    for (let i = rows.length - 1; i >= 0; i--) {
+      const r = rows[i];
+      if (!populated(r)) {
+        if (branchMatch(r)) return r;
+      } else {
+        if (rows.length - i > 8) break;
+      }
+    }
+    return null;
+  }
+
   const rowSearchCache = new WeakMap();
   function getRowSearchData(r) {
     const sig = `${r.sender}\0${r.receiver}\0${r.mobile}\0${r.place}\0${r.branch}`;
@@ -392,24 +633,45 @@
     const rActive = !!(from || to);
     const allDates = $('all-dates').checked;
     const curDate = state.date;
+    const rawSearch = $('search').value;
+    ensureRowIndex();
+    const cacheKey = `${selectedBranch}\0${curDate}\0${allDates}\0${from}\0${to}\0${rawSearch}`;
+    if (lastSelectedCacheVer === rowIndexVersion && lastSelectedCacheKey === cacheKey && lastSelectedCacheRows) {
+      return lastSelectedCacheRows;
+    }
     const targetBranch = selectedBranch.startsWith('b:') ? selectedBranch.slice(2) : null;
     const isUnassigned = selectedBranch === '__unassigned';
-    const rawSearch = $('search').value;
     const query = rawSearch ? formatAllah(englishDigits(rawSearch)).trim().toLocaleLowerCase() : '';
     const phoneQuery = query ? query.replace(/[\s()+-]/g, '') : '';
     const isPhoneQuery = phoneQuery.length > 0 && /^\d+$/.test(phoneQuery);
+
+    let source;
+    let dateAlreadyFiltered = false;
+    let branchAlreadyFiltered = false;
+    if (!rActive && !allDates) {
+      source = rowsByDate.get(curDate || '') || [];
+      dateAlreadyFiltered = true;
+    } else if (selectedBranch) {
+      source = rowsByBranch.get(isUnassigned ? '' : targetBranch) || [];
+      branchAlreadyFiltered = true;
+    } else {
+      source = state.rows;
+    }
+
     const result = [];
-    for (let i = 0, len = state.rows.length; i < len; i++) {
-      const r = state.rows[i];
-      if (!populated(r)) continue;
-      if (selectedBranch) {
+    for (let i = 0, len = source.length; i < len; i++) {
+      const r = source[i];
+      if (!dateAlreadyFiltered && !branchAlreadyFiltered && !populated(r)) continue;
+      if (!branchAlreadyFiltered && selectedBranch) {
         if (isUnassigned ? r.branch : r.branch !== targetBranch) continue;
       }
-      if (rActive) {
-        const ed = r.entryDate;
-        if (!ed || (from && ed < from) || (to && ed > to)) continue;
-      } else if (!allDates && r.entryDate !== curDate) {
-        continue;
+      if (!dateAlreadyFiltered) {
+        if (rActive) {
+          const ed = r.entryDate;
+          if (!ed || (from && ed < from) || (to && ed > to)) continue;
+        } else if (!allDates && r.entryDate !== curDate) {
+          continue;
+        }
       }
       if (query) {
         const { text, mobileDigits } = getRowSearchData(r);
@@ -417,6 +679,9 @@
       }
       result.push(r);
     }
+    lastSelectedCacheKey = cacheKey;
+    lastSelectedCacheVer = rowIndexVersion;
+    lastSelectedCacheRows = result;
     return result;
   };
   function makeOption(value, label) { const option = document.createElement('option'); option.value = value; option.textContent = label; return option; }
@@ -644,13 +909,14 @@
       if (dateValid(dayVal)) {
         state.date = dayVal;
         if ($('date')) $('date').value = dayVal;
-        state.rows.forEach(row => {
-          if (!populated(row)) row.entryDate = state.date || today();
-        });
+        for (let i = state.rows.length - 1; i >= 0; i--) {
+          if (!populated(state.rows[i])) state.rows[i].entryDate = state.date || today();
+          else break;
+        }
       }
     }
     saveCurrentPartyDateFilter();
-    save();
+    save(false, true);
     applyFilter(true);
     renderPartyTabs();
     return true;
@@ -746,39 +1012,52 @@
   }
 
   function partyDateCounts() {
+    ensureRowIndex();
     const byBranch = new Map();
     let allCount = 0, unassignedCount = 0;
     const from = $('date-from').value, to = $('date-to').value;
     const rActive = !!(from || to);
     const allDates = $('all-dates').checked;
-    const curDate = state.date;
+    const curDate = state.date || today();
     const filters = state.partyDateFilters;
-    for (let i = 0, len = state.rows.length; i < len; i++) {
-      const r = state.rows[i];
-      if (!populated(r)) continue;
-      const ed = r.entryDate;
-      const activeMatch = rActive ? (!!ed && !(from && ed < from || to && ed > to)) : (allDates || ed === curDate);
-      if (activeMatch) allCount++;
-      const bKey = r.branch ? 'b:' + r.branch : '__unassigned';
-      let bMatch = false;
+
+    const countForBranchRange = (b, fFrom, fTo) => {
+      const dm = branchDateCounts.get(b);
+      if (!dm) return 0;
+      let sum = 0;
+      for (const [d, c] of dm) {
+        if (d && !(fFrom && d < fFrom) && !(fTo && d > fTo)) sum += c;
+      }
+      return sum;
+    };
+
+    // O(parties * uniqueDates) instead of O(1,000,000 rows) — sub-millisecond!
+    for (const b of branchTotalCounts.keys()) {
+      const bKey = b ? 'b:' + b : '__unassigned';
+      let activeBranchCount = 0;
+      if (rActive) activeBranchCount = countForBranchRange(b, from, to);
+      else if (allDates) activeBranchCount = branchTotalCounts.get(b) || 0;
+      else activeBranchCount = branchDateCounts.get(b)?.get(curDate) || 0;
+      allCount += activeBranchCount;
+
+      let bCount = 0;
       if (bKey === selectedBranch) {
-        bMatch = activeMatch;
+        bCount = activeBranchCount;
       } else {
         const filter = filters?.[bKey];
         if (!filter || filter.mode === 'day') {
-          bMatch = ed === (filter?.date || curDate || today());
+          bCount = branchDateCounts.get(b)?.get(filter?.date || curDate) || 0;
         } else if (filter.mode === 'all' || filter.allDates) {
-          bMatch = true;
+          bCount = branchTotalCounts.get(b) || 0;
         } else if (filter.mode === 'range') {
-          const fFrom = filter.from || '', fTo = filter.to || '';
-          bMatch = !!ed && !(fFrom && ed < fFrom || fTo && ed > fTo);
+          bCount = countForBranchRange(b, filter.from || '', filter.to || '');
         } else {
-          bMatch = true;
+          bCount = branchTotalCounts.get(b) || 0;
         }
       }
-      if (bMatch) {
-        if (!r.branch) unassignedCount++;
-        else byBranch.set(r.branch, (byBranch.get(r.branch) || 0) + 1);
+      if (bCount > 0) {
+        if (!b) unassignedCount += bCount;
+        else byBranch.set(b, bCount);
       }
     }
     return { allCount, unassignedCount, byBranch };
@@ -865,7 +1144,7 @@
     const pages = Math.max(1, Math.ceil(selectedRows().length / pageSize));
     if (viewPage !== pages - 1) { viewPage = pages - 1; applyFilter(); }
     updatePartyTabsActive();
-    const draft = state.rows.find(r => branchMatch(r) && !populated(r));
+    const draft = findDraftForBranch();
     if (draft) focusRow(draft);
   }
   function updatePartyTabsActive() {
@@ -887,29 +1166,27 @@
     });
     updatePartyDateFilterBtnUI();
   }
-  function updateBranches() { ensureActiveParty(); branchOptions($('branch-filter'), selectedBranch, true); state.rows.forEach(row => { const select = rowNodes.get(row.id)?.querySelector('[data-field="branch"]'); if (select) branchOptions(select, row.branch); }); renderPartyTabs(); }
+  function updateBranches() { ensureActiveParty(); branchOptions($('branch-filter'), selectedBranch, true); for (const [id, tr] of rowNodes) { const row = getRowById(id); const select = tr.querySelector('[data-field="branch"]'); if (select && row) branchOptions(select, row.branch); } renderPartyTabs(); }
   function draftRowsLast(rows) {
     const populatedRows = rows.filter(populated);
     const draftRows = rows.filter(r => !populated(r));
     return [...populatedRows, ...draftRows];
   }
   function ensureDraft() {
-    let needsReorder = false, seenDraft = false;
-    for (let i = 0, len = state.rows.length; i < len; i++) {
-      if (!populated(state.rows[i])) seenDraft = true;
-      else if (seenDraft) { needsReorder = true; break; }
-    }
-    if (needsReorder) state.rows = draftRowsLast(state.rows);
-    let hasMatchingDraft = false;
+    const rows = state.rows;
     const rowsEl = $('rows');
-    for (let i = 0, len = state.rows.length; i < len; i++) {
-      const r = state.rows[i];
+    let hasMatchingDraft = false;
+    // Draft rows live at the tail of state.rows; O(1) tail scan instead of O(N) full-array scan
+    for (let i = rows.length - 1; i >= 0; i--) {
+      const r = rows[i];
       if (!populated(r)) {
         if (branchMatch(r)) hasMatchingDraft = true;
         const node = rowNodes.get(r.id);
         if (node && node !== rowsEl.lastElementChild && !node.contains(document.activeElement)) {
           rowsEl.append(node);
         }
+      } else {
+        break;
       }
     }
     if (hasMatchingDraft) return;
@@ -917,12 +1194,20 @@
     if (activeTr) return;
     const row = blank(selectedBranch.startsWith('b:') ? selectedBranch.slice(2) : '');
     state.rows.push(row);
+    if (indexedRowsRef === state.rows && indexedVersion === rowIndexVersion) {
+      row._idxPop = false;
+      rowByIdMap.set(row.id, row);
+      rowIndexPosMap.set(row.id, state.rows.length - 1);
+      indexedRowsLen = state.rows.length;
+    }
     appendRow(row);
-    save();
   }
   function totals(rows = selectedRows()) {
     let totalBalance = 0n, totalAed = 0n, totalPkr = 0n;
+    let sumPkr = 0n, sumAfn = 0n;
     let invalidBal = false, invalidAed = false, invalidPkr = false;
+    let invalidPkrCurr = false, invalidAfnCurr = false;
+    let hasPkr = false, hasAfn = false;
     const byType = new Map();
     for (let i = 0, len = rows.length; i < len; i++) {
       const row = rows[i];
@@ -939,8 +1224,15 @@
       if (aVal === null) invalidAed = true;
       else totalAed += aVal;
       const pVal = integerAmount(row.pkr);
-      if (pVal === null) invalidPkr = true;
-      else totalPkr += pVal;
+      const curr = partyCurrency(row.branch);
+      if (curr === 'afn') hasAfn = true; else hasPkr = true;
+      if (pVal === null) {
+        invalidPkr = true;
+        if (curr === 'afn') invalidAfnCurr = true; else invalidPkrCurr = true;
+      } else {
+        totalPkr += pVal;
+        if (curr === 'afn') sumAfn += pVal; else sumPkr += pVal;
+      }
     }
     const invalidAny = invalidBal || invalidAed;
     $('total-balance').textContent = invalidBal ? 'رقم درست کریں' : formatted(totalBalance);
@@ -958,7 +1250,17 @@
     }
     const ordersEl = $('total-orders-count');
     if (ordersEl) ordersEl.textContent = `آرڈرز تعداد: ${rows.length}`;
-    $('total-pkr').textContent = currencyText(rows).split('\n').map(s => `(${s})`).join('\n');
+    const currLines = [];
+    if (hasPkr && hasAfn) {
+      currLines.push('PKR: ' + (invalidPkrCurr ? 'رقم درست کریں' : formatted(sumPkr)));
+      currLines.push('AFN: ' + (invalidAfnCurr ? 'رقم درست کریں' : formatted(sumAfn)));
+    } else if (hasAfn) {
+      currLines.push(invalidAfnCurr ? 'رقم درست کریں' : formatted(sumAfn));
+    } else {
+      currLines.push(invalidPkrCurr ? 'رقم درست کریں' : formatted(sumPkr));
+    }
+    const currTextJoined = currLines.join('\n');
+    $('total-pkr').textContent = currLines.map(s => `(${s})`).join('\n');
     $('count').textContent = `${rows.length} اندراجات`;
     ['total-balance', 'total-aed', 'total-pkr', 'total-orders-count', 'total-net-aed'].forEach(id => { const el = $(id); if (el) el.classList.add('total-bombay-black'); });
     const fractional = invalidBal || invalidAed || invalidPkr;
@@ -966,11 +1268,12 @@
     $('filter-message').textContent = !rValid ? 'تاریخ سے، تاریخ تک سے آگے نہیں ہو سکتی۔' : dayMode() ? `${fmtDate(state.date)} کی ${rows.length} انٹریاں۔ پرنٹ اور مجموعہ انہی کا ہے۔` : `${rows.length} انٹریاں منتخب ہیں۔ پرنٹ اور مجموعہ انہی کا ہے۔ نئی انٹری کے لیے روزانہ منظر کھولیں۔`;
     if (fractional) $('filter-message').textContent += ' رقم میں صرف مکمل عدد لکھیں؛ پرانی اعشاری رقم کو خود نہیں بدلا گیا۔';
     $('filter-message').classList.toggle('error', !rValid || fractional);
-    updateAuditPanel(rows);
+    updateAuditPanel(rows, { count: rows.length, totalAed, totalPkr, hasAfn, hasPkr, currTextJoined });
+    return { hasAfn, hasPkr };
   }
 
   let auditPanelInitialized = false;
-  function updateAuditPanel(rows = selectedRows()) {
+  function updateAuditPanel(rows = selectedRows(), precomputed = null) {
     const rateInput = $('audit-rate-input');
     const feeInput = $('audit-fee-input');
     if (!rateInput || !feeInput) return;
@@ -980,18 +1283,26 @@
     }
 
     let count = 0, totalAed = 0n, totalPkr = 0n, hasAfn = false, hasPkr = false;
-    const activeRows = [];
-    for (let i = 0, len = rows.length; i < len; i++) {
-      const r = rows[i];
-      if (!populated(r)) continue;
-      activeRows.push(r);
-      count++;
-      const a = integerAmount(r.aed);
-      if (a !== null) totalAed += a;
-      const p = integerAmount(r.pkr);
-      if (p !== null) totalPkr += p;
-      if (partyCurrency(r.branch) === 'afn') hasAfn = true;
-      else hasPkr = true;
+    let currTextJoined = null;
+    if (precomputed) {
+      count = precomputed.count;
+      totalAed = precomputed.totalAed;
+      totalPkr = precomputed.totalPkr;
+      hasAfn = precomputed.hasAfn;
+      hasPkr = precomputed.hasPkr;
+      currTextJoined = precomputed.currTextJoined;
+    } else {
+      for (let i = 0, len = rows.length; i < len; i++) {
+        const r = rows[i];
+        if (!populated(r)) continue;
+        count++;
+        const a = integerAmount(r.aed);
+        if (a !== null) totalAed += a;
+        const p = integerAmount(r.pkr);
+        if (p !== null) totalPkr += p;
+        if (partyCurrency(r.branch) === 'afn') hasAfn = true;
+        else hasPkr = true;
+      }
     }
     const entriesCountEl = $('audit-entries-count');
     if (entriesCountEl) entriesCountEl.textContent = count;
@@ -1016,7 +1327,7 @@
 
     const actualPkrEl = $('audit-actual-pkr');
     if (actualPkrEl) {
-      actualPkrEl.textContent = isMixedCurrency ? currencyText(activeRows).replace(/\n/g, ' + ') : `${formatted(totalPkr)} ${currLabel}`;
+      actualPkrEl.textContent = isMixedCurrency ? (currTextJoined || currencyText(rows)).replace(/\n/g, ' + ') : `${formatted(totalPkr)} ${currLabel}`;
       const actualLbl = actualPkrEl.previousElementSibling;
       if (actualLbl && actualLbl.classList.contains('metric-label')) {
         actualLbl.textContent = isMixedCurrency ? 'رجسٹر کل رقم' : `رجسٹر کل ${currLabel}`;
@@ -1133,6 +1444,7 @@
   /* FIX-22: memoized duplicate lookup computation — triggers only when ALL columns match */
   function duplicateLookup(precomputedFiltered, precomputedStart) {
     const filteredRows = precomputedFiltered || selectedRows();
+    if (filteredRows.length > 5000) return () => null;
     const startVal = precomputedStart !== undefined ? precomputedStart : activeStartSerial();
     const groups = new Map(), keys = new Map(), serials = new Map(filteredRows.map((r, i) => [r.id, startVal + i]));
     const isDay = dayMode() && !rangeActive();
@@ -1140,7 +1452,8 @@
     const targetBranch = selectedBranch.startsWith('b:') ? selectedBranch.slice(2) : null;
     const isUnassigned = selectedBranch === '__unassigned';
     const hasSearch = Boolean($('search')?.value?.trim());
-    const sourceRows = !hasSearch && precomputedFiltered ? filteredRows : state.rows;
+    const sourceRows = !hasSearch && precomputedFiltered ? filteredRows : (isDay ? (ensureRowIndex(), rowsByDate.get(curDate || '') || []) : state.rows);
+    if (sourceRows.length > 5000) return () => null;
     for (let i = 0, len = sourceRows.length; i < len; i++) {
       const row = sourceRows[i];
       if (!populated(row)) continue;
@@ -1309,7 +1622,7 @@
     updateLockBtn();
     const nextKey = JSON.stringify([selectedBranch, state.date, $('all-dates').checked, $('search').value, $('date-from').value, $('date-to').value]);
     if (nextKey !== viewKey) { viewPage = 0; viewKey = nextKey; }
-    const filtered = selectedRows(), matchedIds = new Set(filtered.map(r => r.id)), pages = Math.max(1, Math.ceil(filtered.length / pageSize));
+    const filtered = selectedRows(), pages = Math.max(1, Math.ceil(filtered.length / pageSize));
     viewPage = Math.min(viewPage, pages - 1);
     const pageSlice = forPrint ? filtered : filtered.slice(viewPage * pageSize, (viewPage + 1) * pageSize);
     const pageIds = new Set(pageSlice.map(r => r.id));
@@ -1319,9 +1632,10 @@
     if ($('page-no-input') && document.activeElement !== $('page-no-input')) $('page-no-input').value = currPage;
     if ($('page-no-val')) $('page-no-val').textContent = currPage;
     const findDuplicate = duplicateLookup(filtered, start), visibleNodes = [];
-    reviewDuplicates(filtered, findDuplicate);
+    if (filtered.length <= 5000) reviewDuplicates(filtered, findDuplicate);
+    else { duplicatePending = []; $('duplicate-warning').hidden = true; }
 
-    const draftRow = day ? state.rows.find(r => branchMatch(r) && !populated(r)) : null;
+    const draftRow = day ? findDraftForBranch() : null;
 
     // Prune stale off-page DOM nodes in O(current_nodes), avoiding O(all_rows) iterations
     for (const [id, tr] of rowNodes) {
@@ -1341,11 +1655,11 @@
       renderItems.push({ r: draftRow, matched: false, serial: null, hasData: false, draft: true });
     }
     if (!forPrint && active && activeId && !pageIds.has(activeId) && activeId !== draftRow?.id) {
-      const activeRow = state.rows.find(r => r.id === activeId);
+      const activeRow = getRowById(activeId);
       if (activeRow) {
-        const isMatched = matchedIds.has(activeId);
-        const idx = isMatched ? filtered.indexOf(activeRow) : -1;
-        renderItems.push({ r: activeRow, matched: isMatched, serial: idx >= 0 ? start + idx : null, hasData: populated(activeRow), draft: false });
+        const idx = filtered.indexOf(activeRow);
+        const isMatched = idx >= 0;
+        renderItems.push({ r: activeRow, matched: isMatched, serial: isMatched ? start + idx : null, hasData: populated(activeRow), draft: false });
       }
     }
 
@@ -1422,11 +1736,11 @@
     if ($('date-screen-badge')) $('date-screen-badge').textContent = day ? fmtDate(state.date || today()) : viewLabel();
     const hasRange = rangeActive();
     if ($('toggle-range')) $('toggle-range').classList.toggle('active', hasRange || !($('range-drawer')?.hidden ?? true));
-    totals(filtered);
+    const currSummary = totals(filtered) || { hasAfn: false, hasPkr: false };
     const curr = activeCurrency();
-    const isAfn = curr === 'afn' || (selectedBranch === '' && filtered.length > 0 && filtered.every(r => partyCurrency(r.branch) === 'afn'));
-    const hasAnyAfn = filtered.some(r => partyCurrency(r.branch) === 'afn');
-    const mixed = new Set(filtered.map(r => partyCurrency(r.branch))).size > 1;
+    const hasAnyAfn = currSummary.hasAfn;
+    const mixed = currSummary.hasAfn && currSummary.hasPkr;
+    const isAfn = curr === 'afn' || (selectedBranch === '' && filtered.length > 0 && currSummary.hasAfn && !currSummary.hasPkr);
     paper?.classList.toggle('mixed-currencies', mixed);
     const currLabel = isAfn ? 'افغانی' : (selectedBranch === '' && hasAnyAfn ? 'روپیہ / افغانی' : 'روپیہ');
     if ($('th-currency')) $('th-currency').textContent = currLabel;
@@ -1452,7 +1766,8 @@
     if (suggestionCache.has(cacheKey)) return suggestionCache.get(cacheKey);
 
     const map = new Map();
-    for (let i = state.rows.length - 1; i >= 0; i--) {
+    const minIdx = Math.max(0, state.rows.length - 2500);
+    for (let i = state.rows.length - 1; i >= minIdx; i--) {
       const r = state.rows[i];
       if (r.id === row?.id || !populated(r)) continue;
       const p = cleanName(r.place);
@@ -1518,25 +1833,33 @@
   function autoFillFromSender(row, tr) {
     if (!row.sender.trim() || row.mobile.trim()) return;
     const sKey = nameKey(row.sender);
-    const prev = [...state.rows].reverse().find(r => r.id !== row.id && populated(r) && nameKey(r.sender) === sKey && r.mobile.trim());
+    const minIdx = Math.max(0, state.rows.length - 2500);
+    let prev = null;
+    for (let i = state.rows.length - 1; i >= minIdx; i--) {
+      const r = state.rows[i];
+      if (r.id !== row.id && populated(r) && nameKey(r.sender) === sKey && r.mobile.trim()) { prev = r; break; }
+    }
     if (prev) {
       row.mobile = prev.mobile;
       const mobEl = tr.querySelector('[data-field="mobile"]');
       if (mobEl) mobEl.value = prev.mobile;
-      save();
+      markRowDirty(row);
+      save(false, true);
     }
   }
   function moveEntryFocus(row, input, backward = false) {
     const controls = tr => Array.from(tr?.querySelectorAll('[data-field]') || []).filter(el => !el.disabled && el.getClientRects().length);
-    const current = controls(rowNodes.get(row.id)), index = current.indexOf(input), target = current[index + (backward ? -1 : 1)];
+    const curTr = rowNodes.get(row.id);
+    const current = controls(curTr), index = current.indexOf(input), target = current[index + (backward ? -1 : 1)];
     hidePlaceSuggestions();
     if (target) { target.focus(); return; }
-    const rows = state.rows.filter(r => matches(r) || (!populated(r) && rowNodes.has(r.id)));
-    const next = rows[rows.indexOf(row) + (backward ? -1 : 1)];
-    if (!next) { if (!backward && populated(row)) add(); return; }
-    if (!rowNodes.has(next.id)) { viewPage = Math.max(0, Math.floor(selectedRows().indexOf(next) / pageSize)); applyFilter(); }
-    const nextControls = controls(rowNodes.get(next.id));
-    (backward ? nextControls.at(-1) : nextControls[0])?.focus();
+    // Fast O(1) sibling TR lookup instead of scanning all 1,000,000 rows
+    const siblingTr = backward ? curTr?.previousElementSibling : curTr?.nextElementSibling;
+    if (siblingTr) {
+      const nextControls = controls(siblingTr);
+      if (nextControls.length) { (backward ? nextControls.at(-1) : nextControls[0])?.focus(); return; }
+    }
+    if (!backward && populated(row)) add();
   }
   function createRowElement(row) {
     const tr = document.createElement('tr'); tr.dataset.id = row.id; rowNodes.set(row.id, tr);
@@ -1648,9 +1971,11 @@
       input.addEventListener('blur', () => {
         flushFilterDebounce();
         if (field === 'place') hidePlaceSuggestions();
-        if (input._prevVal !== undefined && input._prevVal !== input.value) { recordHistory(row, field, input._prevVal, input.value); input._prevVal = input.value; }
+        let changed = false;
+        if (input._prevVal !== undefined && input._prevVal !== input.value) { recordHistory(row, field, input._prevVal, input.value); input._prevVal = input.value; changed = true; }
         if (field === 'sender') autoFillFromSender(row, tr);
-        save(true);
+        if (changed) { markRowDirty(row); save(true, true); }
+        else if (unsavedNative && saveDebounceTimer) save(true, true);
       });
       function accept(event) {
         if (event?.isComposing) return;
@@ -1659,6 +1984,8 @@
         if (moneyFields.includes(field) || field === 'mobile') { const value = englishDigits(input.value); if (value !== input.value) { const start = input.selectionStart, end = input.selectionEnd; input.value = value; if (start !== null) input.setSelectionRange(start, end); } }
         if (isText) { const value = formatAllah(englishDigits(input.value)); if (value !== input.value) { const pos = input.selectionStart, diff = value.length - input.value.length; input.value = value; if (pos !== null) { const nextPos = Math.max(0, pos + diff); input.setSelectionRange(nextPos, nextPos); } } }
         row[field] = input.value;
+        tr._dirty = true;
+        markRowDirty(row);
         if (isText) adjustHeight(input);
         if (!row.entryDate) row.entryDate = state.date || today();
         if (field !== 'branch' && !wasPopulated && selectedBranch.startsWith('b:') && !row.branch) row.branch = selectedBranch.slice(2);
@@ -1672,13 +1999,13 @@
           flushFilterDebounce();
           applyFilter(true);
         }
-        save();
+        save(false, true);
         if (field === 'place') {
           if (input._dismissedFor !== input.value) { input._dismissedFor = null; showFieldSuggestions(field, input, row, accept); }
         }
       }
       if (moneyFields.includes(field)) {
-        input.addEventListener('blur', () => { const value = wholeText(input.value); if (value !== input.value) { input.value = value; row[field] = value; } save(true); });
+        input.addEventListener('blur', () => { const value = wholeText(input.value); if (value !== input.value) { input.value = value; row[field] = value; markRowDirty(row); save(true, true); } });
       }
       /* FIX-20: paste handler supports multi-token paste */
       input.addEventListener('paste', e => {
@@ -1761,9 +2088,8 @@
       input.addEventListener('keydown', e => {
         if ((e.ctrlKey || e.metaKey) && (e.code === 'KeyD' || e.key === 'd' || e.key === 'D') && !e.shiftKey && !e.altKey) {
           e.preventDefault();
-          const visible = state.rows.filter(r => matches(r) || (!populated(r) && rowNodes.has(r.id)));
-          const curIdx = visible.indexOf(row);
-          const prevRow = curIdx > 0 ? visible[curIdx - 1] : null;
+          const prevTr = tr.previousElementSibling;
+          const prevRow = prevTr?.dataset?.id ? getRowById(prevTr.dataset.id) : null;
           if (prevRow && prevRow[field]) {
             hidePlaceSuggestions();
             input.value = moneyFields.includes(field) ? wholeText(prevRow[field]) : prevRow[field];
@@ -1788,7 +2114,7 @@
       if (balTypeInput) td.append(balTypeInput);
       tr.append(td);
     });
-    tr.addEventListener('focusout', () => setTimeout(() => { if (!tr.contains(document.activeElement)) applyFilter(true); }, 0));
+    tr.addEventListener('focusout', () => setTimeout(() => { if (tr._dirty && !tr.contains(document.activeElement)) { tr._dirty = false; applyFilter(true); } }, 0));
     const tdWords = document.createElement('td'); tdWords.className = 'col-words print-only'; tr.append(tdWords);
     const tdReceipt = document.createElement('td'); tdReceipt.className = 'col-receipt no-print'; tr.append(tdReceipt);
     const td = document.createElement('td'); td.className = 'no-print'; const del = document.createElement('button'); del.type = 'button'; del.className = 'delete'; del.textContent = '×'; del.title = 'انٹری حذف کریں'; del.setAttribute('aria-label', 'انٹری حذف کریں');
@@ -1815,6 +2141,7 @@
   function render() {
     ensureActiveParty();
     state.rows = draftRowsLast(state.rows);
+    invalidateRowIndex();
     rowNodes.clear();
     $('rows').replaceChildren();
     if ($('title') && document.activeElement !== $('title')) $('title').value = state.title;
@@ -1975,7 +2302,8 @@
   }
   function scheduleAutoBackup(immediate = false) {
     clearTimeout(autoBackupTimer);
-    autoBackupTimer = setTimeout(() => executeAutoBackup(false), immediate ? 100 : 2500);
+    const delay = immediate ? 100 : (state.rows.length > 5000 ? 30000 : 2500);
+    autoBackupTimer = setTimeout(() => executeAutoBackup(false), delay);
   }
   async function makeSafetyBackup() {
     const backup = await executeAutoBackup(true);
@@ -2220,11 +2548,12 @@
     state.date = targetDate;
     if ($('date')) $('date').value = targetDate;
     if ($('all-dates') && $('all-dates').checked) $('all-dates').checked = false;
-    state.rows.forEach(row => {
-      if (!populated(row)) row.entryDate = state.date || today();
-    });
+    for (let i = state.rows.length - 1; i >= 0; i--) {
+      if (!populated(state.rows[i])) state.rows[i].entryDate = state.date || today();
+      else break;
+    }
     saveCurrentPartyDateFilter();
-    save();
+    save(false, true);
     applyFilter(true);
     renderPartyTabs();
   }

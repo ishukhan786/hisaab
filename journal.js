@@ -10,10 +10,10 @@
   const validDate=s=>{if(typeof s!=='string')return false;if(validDateSet.has(s))return true;if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;const t=Date.parse(s);if(isNaN(t)||new Date(t).toISOString().slice(0,10)!==s)return false;if(validDateSet.size>4096)validDateSet.clear();validDateSet.add(s);return true;};
   function normalize(raw,fallback){
     if(raw===undefined)return {date:fallback,rows:[]};
-    if(!raw||!validDate(raw.date)||!Array.isArray(raw.rows)||raw.rows.length>10001)throw Error('Invalid journal');
+    if(!raw||!validDate(raw.date)||!Array.isArray(raw.rows)||raw.rows.length>1000000)throw Error('Invalid journal');
     const cashCounts={};
     if(raw.cashCounts!==undefined){
-      if(!raw.cashCounts||typeof raw.cashCounts!=='object'||Array.isArray(raw.cashCounts)||Object.keys(raw.cashCounts).length>10000)throw Error('Invalid cash counts');
+      if(!raw.cashCounts||typeof raw.cashCounts!=='object'||Array.isArray(raw.cashCounts)||Object.keys(raw.cashCounts).length>50000)throw Error('Invalid cash counts');
       for(const [date,value] of Object.entries(raw.cashCounts)){
         if(!validDate(date)||typeof value!=='string'||value.length>40)throw Error('Invalid cash count');
         const v=digits(value),n=amount(v);
@@ -33,7 +33,21 @@
     const $=id=>document.getElementById(id),nodes=new Map();let undo=null;
     const data=()=>getState().journal;
     const active=()=>document.body.classList.contains('journal-view');
-    const selected=()=>data().rows.filter(r=>r.date===data().date&&hasData(r));
+    let jIndexRef=null,jIndexLen=-1,jByDate=new Map();
+    function ensureDateIndex(){
+      const rows=data().rows;
+      if(jIndexRef===rows&&jIndexLen===rows.length)return;
+      jByDate=new Map();
+      for(let i=0,len=rows.length;i<len;i++){
+        const r=rows[i];
+        let list=jByDate.get(r.date);
+        if(!list){list=[];jByDate.set(r.date,list);}
+        list.push(r);
+      }
+      jIndexRef=rows;jIndexLen=rows.length;
+    }
+    const rowsForDate=d=>{ensureDateIndex();return jByDate.get(d)||[];};
+    const selected=()=>rowsForDate(data().date).filter(hasData);
     const dateLabel=s=>s.split('-').reverse().join('/');
     const formatUrduDate = s => {
       if (!s || typeof s !== 'string') return '';
@@ -50,7 +64,7 @@
       return `تاریخ: ${d} ${monthName} ${y}ء`;
     };
     let cachedOpeningDate=null,cachedOpeningResult=null;
-    function ensureDraft(){let draft=data().rows.find(r=>r.date===data().date&&!hasData(r));if(!draft){draft={id:crypto.randomUUID(),date:data().date,detail:'',debit:'',credit:''};data().rows.push(draft);}return draft;}
+    function ensureDraft(){const activeDate=data().date,dayRows=rowsForDate(activeDate);let draft=dayRows.find(r=>!hasData(r));if(!draft){draft={id:crypto.randomUUID(),date:activeDate,detail:'',debit:'',credit:''};data().rows.push(draft);jIndexLen=-1;}return draft;}
     function renderBalance(el,val,valid,invalidText='—'){
       const bKey=valid?String(val):'inv:'+invalidText;
       if(el._balKey===bKey)return;
@@ -90,8 +104,9 @@
       renderBalance($('journal-opening'),opening,valid,'رقم درست کریں');let balance=opening;
       let populatedCount=0;
       const activeDate=data().date;
-      for(const r of data().rows){
-        if(r.date!==activeDate)continue;
+      const dayRows=rowsForDate(activeDate);
+      for(let i=0,len=dayRows.length;i<len;i++){
+        const r=dayRows[i];
         const populated=hasData(r);
         if(populated)populatedCount++;
         const d=amount(r.debit),c=amount(r.credit),tr=nodes.get(r.id);if(!tr)continue;
@@ -187,7 +202,7 @@
       }
       const balance=document.createElement('td');balance.className='journal-balance';tr._balTd=balance;tr.append(balance);(container||$('journal-rows')).append(tr);
     }
-    function refresh(){cachedOpeningDate=null;cachedOpeningResult=null;if(!data())getState().journal={date:today(),rows:[]};$('journal-date').value=data().date;$('journal-cash-count').value=data().cashCounts?.[data().date]||'';ensureDraft();nodes.clear();$('journal-rows').replaceChildren();const fragment=document.createDocumentFragment();data().rows.filter(r=>r.date===data().date).forEach(r=>addNode(r,fragment));$('journal-rows').append(fragment);recalculate();}
+    function refresh(){cachedOpeningDate=null;cachedOpeningResult=null;jIndexLen=-1;if(!data())getState().journal={date:today(),rows:[]};$('journal-date').value=data().date;$('journal-cash-count').value=data().cashCounts?.[data().date]||'';ensureDraft();nodes.clear();$('journal-rows').replaceChildren();const fragment=document.createDocumentFragment();rowsForDate(data().date).forEach(r=>addNode(r,fragment));$('journal-rows').append(fragment);recalculate();}
     function setPage(journal){document.body.classList.toggle('journal-view',journal);document.body.classList.remove('khata-view');$('register-page').hidden=journal;$('journal-page').hidden=!journal;const khataPage=$('khata-page');if(khataPage)khataPage.hidden=true;const viewKhata=$('view-khata');if(viewKhata){viewKhata.setAttribute('aria-pressed','false');viewKhata.setAttribute('aria-selected','false');viewKhata.classList.remove('active');}$('range-drawer').hidden=true;for(const [id,sel] of [['view-register',!journal],['view-journal',journal]]){$(id).setAttribute('aria-pressed',String(sel));$(id).setAttribute('aria-selected',String(sel));$(id).classList.toggle('active',sel);}if(journal){if(data())data().date=today();refresh();}try{localStorage.setItem('hisaab-workspace',journal?'journal':'register');}catch{}}
     $('journal-cash-count').addEventListener('input',e=>{
       const input=e.target;input.value=digits(input.value);

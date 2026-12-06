@@ -140,6 +140,30 @@ for (const action of ['load', 'initialize', 'save', 'restore']) {
   });
 }
 
+// Ultra-fast async delta patch IPC (never blocks renderer UI thread)
+ipcMain.handle('database-patch', async (event, payload = {}) => {
+  try {
+    trustedFrame(event);
+    const store = getDatabase();
+    return { status: 'saved', ...store.patch(payload.delta, payload.revision) };
+  } catch (error) {
+    console.error('Database patch failed:', error.message);
+    return { status: 'error', message: error.message };
+  }
+});
+
+// Sync delta patch for beforeunload flush (O(changed) rows only)
+ipcMain.on('database-patch-sync', (event, payload = {}) => {
+  try {
+    trustedFrame(event);
+    const store = getDatabase();
+    event.returnValue = { status: 'saved', ...store.patch(payload.delta, payload.revision) };
+  } catch (error) {
+    console.error('Database patch sync failed:', error.message);
+    event.returnValue = { status: 'error', message: error.message };
+  }
+});
+
 // Trusted renderer frame only
 ipcMain.handle('external-backup-status', async (event) => {
   trustedFrame(event);

@@ -15,6 +15,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
     load: () => ipcRenderer.sendSync('database-load'),
     initialize: (state, legacyRaw, revision) => ipcRenderer.sendSync('database-initialize', { state, legacyRaw, revision }),
     save: (state, revision) => ipcRenderer.sendSync('database-save', { state, revision }),
+    patch: (delta, revision) => ipcRenderer.invoke('database-patch', { delta, revision }),
+    patchSync: (delta, revision) => ipcRenderer.sendSync('database-patch-sync', { delta, revision }),
     restore: (state, revision, current) => ipcRenderer.sendSync('database-restore', { state, revision, current })
   },
   saveReceiptPNG: (values, name) => ipcRenderer.invoke('save-receipt-png', values, name),

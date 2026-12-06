@@ -1094,6 +1094,33 @@
       if (d && !d.open) d.showModal();
     }
 
+    const khataEvalCache = new WeakMap();
+    function evaluateKhataCached(k) {
+      const rows = k.rows || [];
+      const len = rows.length;
+      const last = len ? rows[len - 1] : null;
+      const prev = len > 1 ? rows[len - 2] : null;
+      const sig = `${len}|${last?.id || ''}|${last?.debit || ''}|${last?.credit || ''}|${last?.date || ''}|${prev?.id || ''}|${prev?.debit || ''}|${prev?.credit || ''}`;
+      const cached = khataEvalCache.get(k);
+      if (cached && cached.sig === sig && cached.rowsRef === rows) return cached.val;
+      let running = 0n;
+      let hasDec = false;
+      let lastDate = '';
+      for (let i = 0; i < len; i++) {
+        const r = rows[i];
+        if (hasData(r)) {
+          const nd = parseAmount(r.debit) || 0n;
+          const nc = parseAmount(r.credit) || 0n;
+          if (nd % 100n !== 0n || nc % 100n !== 0n) hasDec = true;
+          running += (nd - nc);
+          if (r.date && r.date > lastDate) lastDate = r.date;
+        }
+      }
+      const val = { running, hasDec, lastDate };
+      khataEvalCache.set(k, { sig, rowsRef: rows, val });
+      return val;
+    }
+
     function renderDirectory() {
       const list = getKhatas();
       const tbody = $('khata-dir-rows');
@@ -1110,21 +1137,8 @@
       const todayStr = getToday();
 
       const evaluatedList = list.map(k => {
-        let running = 0n;
-        let hasDec = false;
-        let lastDate = '';
-        for (const r of k.rows) {
-          if (hasData(r)) {
-            const nd = parseAmount(r.debit) || 0n;
-            const nc = parseAmount(r.credit) || 0n;
-            if (nd % 100n !== 0n || nc % 100n !== 0n) {
-              hasDec = true;
-              hasAnyDec = true;
-            }
-            running += (nd - nc);
-            if (r.date && r.date > lastDate) lastDate = r.date;
-          }
-        }
+        const { running, hasDec, lastDate } = evaluateKhataCached(k);
+        if (hasDec) hasAnyDec = true;
         const daysOld = running > 0n && lastDate ? computeDaysOld(lastDate, todayStr) : 0;
         const isOverdue = running > 0n && daysOld >= 30;
         if (running > 0n) {
@@ -2873,8 +2887,13 @@
     });
 
     // Directory Page Live Filter & Search
+    let khataDirSearchTimer = null;
     $('khata-dir-search')?.addEventListener('input', () => {
-      renderDirectory();
+      clearTimeout(khataDirSearchTimer);
+      khataDirSearchTimer = setTimeout(() => {
+        khataDirSearchTimer = null;
+        renderDirectory();
+      }, 90);
     });
 
     $('khata-dir-search-clear')?.addEventListener('click', () => {
