@@ -755,4 +755,18 @@
     if (!confirmDlg.open) confirmDlg.showModal();
     yesBtn.focus();
   });
+
+  // Keep Janch Partal sticky offset synced with Party Tabs Bar height (1, 2, or 3 rows)
+  const partyBar = document.getElementById('party-tabs-bar');
+  if (partyBar) {
+    const syncPartyBarH = () => {
+      const h = Math.ceil(partyBar.getBoundingClientRect().height);
+      if (h > 0) document.documentElement.style.setProperty('--party-bar-h', (h + 2) + 'px');
+    };
+    syncPartyBarH();
+    if (typeof ResizeObserver === 'function') {
+      new ResizeObserver(syncPartyBarH).observe(partyBar);
+    }
+    window.addEventListener('resize', syncPartyBarH);
+  }
 })();

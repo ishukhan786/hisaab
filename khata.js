@@ -346,6 +346,7 @@
     let directoryFilter = 'all'; // 'all' | 'receivables' | 'payables' | 'overdue' | 'temp'
     let tempStatusFilter = 'pending'; // 'pending' | 'settled' | 'all'
     let tempTypeFilter = 'all'; // 'all' | 'receivable' | 'payable'
+    let editingTempPaymentId = null;
     let directorySort = (() => {
       try { return localStorage.getItem('hisaab-khata-sort') || 'default'; } catch (_) { return 'default'; }
     })();
@@ -2460,6 +2461,7 @@
       const dlg = $('temp-payment-dialog');
       const entry = getTempLedger().find(e => e.id === entryId);
       if (!dlg || !entry) return;
+      editingTempPaymentId = null;
       renderTempPaymentDialogContent(entry);
       if (!dlg.open) {
         if (typeof dlg.showModal === 'function') dlg.showModal();
@@ -2470,33 +2472,56 @@
 
     function renderTempPaymentDialogContent(entry) {
       const sum = computeTempSummary(entry);
+      const payments = Array.isArray(entry.payments) ? entry.payments : [];
+      const editingPayment = editingTempPaymentId
+        ? payments.find(p => p.id === editingTempPaymentId) || null
+        : null;
+      if (editingTempPaymentId && !editingPayment) editingTempPaymentId = null;
+
       const typeLabel = entry.type === 'receivable' ? 'لینا ہے (وصولی)' : 'دینا ہے (ادائیگی)';
       $('temp-payment-subtitle').textContent = `${entry.name} — ${typeLabel}`;
       $('temp-pay-entry-id').value = entry.id;
       $('temp-pay-total').textContent = formatAmount(sum.total, { withDecimals: sum.hasDec });
       $('temp-pay-paid').textContent = formatAmount(sum.paid, { withDecimals: sum.hasDec });
       $('temp-pay-rem').textContent = formatAmount(sum.remaining, { withDecimals: sum.hasDec });
-      $('temp-pay-amount').value = '';
-      $('temp-pay-date').value = getToday();
-      $('temp-pay-note').value = '';
       $('temp-pay-error').textContent = '';
 
+      if (editingPayment) {
+        const editAmt = parseAmount(editingPayment.amount) || 0n;
+        const rawEditAmt = minorToDecimalString(editAmt);
+        $('temp-pay-amount').value = editAmt % 100n === 0n ? rawEditAmt.replace(/\.00$/, '') : rawEditAmt;
+        $('temp-pay-date').value = editingPayment.date || getToday();
+        $('temp-pay-note').value = editingPayment.note || '';
+      } else {
+        $('temp-pay-amount').value = '';
+        $('temp-pay-date').value = getToday();
+        $('temp-pay-note').value = '';
+      }
+
       const form = $('temp-payment-form');
-      if (form) form.hidden = sum.remaining === 0n;
+      if (form) {
+        form.hidden = !editingPayment && sum.remaining === 0n;
+        form.classList.toggle('is-editing-payment', !!editingPayment);
+      }
+      const fullBtn = $('btn-temp-pay-full');
+      if (fullBtn) fullBtn.hidden = !!editingPayment || sum.remaining === 0n;
+      const cancelBtn = $('btn-temp-pay-cancel');
+      if (cancelBtn) cancelBtn.hidden = !editingPayment;
+      const submitBtn = $('btn-temp-pay-submit');
+      if (submitBtn) submitBtn.textContent = editingPayment ? '✓ قسط اپڈیٹ کریں' : '＋ قسط محفوظ کریں';
 
       const histList = $('temp-pay-history-list');
       if (!histList) return;
       histList.replaceChildren();
-      const payments = Array.isArray(entry.payments) ? entry.payments : [];
       if (payments.length === 0) {
         const empty = document.createElement('p');
         empty.className = 'temp-pay-empty';
         empty.textContent = 'ابھی کوئی قسط یا ادائیگی درج نہیں ہوئی۔';
         histList.append(empty);
       } else {
-        payments.forEach((p, i) => {
+        payments.forEach(p => {
           const row = document.createElement('div');
-          row.className = 'temp-pay-hist-item';
+          row.className = 'temp-pay-hist-item' + (p.id === editingTempPaymentId ? ' is-editing' : '');
           const info = document.createElement('div');
           info.className = 'temp-pay-hist-info';
           const amt = parseAmount(p.amount) || 0n;
@@ -2507,20 +2532,43 @@
           meta.textContent = `${formatDisplayDate(p.date)}${p.note ? ' • ' + p.note : ''}`;
           info.append(strong, meta);
 
+          const actions = document.createElement('div');
+          actions.className = 'temp-pay-hist-actions';
+
+          const editBtn = document.createElement('button');
+          editBtn.type = 'button';
+          editBtn.className = 'btn-temp-hist-edit';
+          editBtn.textContent = p.id === editingTempPaymentId ? '✎ زیرِ ترمیم' : '✏️ ترمیم';
+          editBtn.title = 'اس وصول/ادا شدہ قسط میں ترمیم کریں';
+          editBtn.addEventListener('click', () => {
+            editingTempPaymentId = p.id;
+            renderTempPaymentDialogContent(entry);
+            const amtInput = $('temp-pay-amount');
+            amtInput?.focus();
+            amtInput?.select?.();
+          });
+
           const delBtn = document.createElement('button');
           delBtn.type = 'button';
           delBtn.className = 'btn-temp-hist-del';
           delBtn.textContent = '× حذف';
           delBtn.title = 'یہ قسط حذف کریں (باقی رقم خودکار اپڈیٹ ہوگی)';
-          delBtn.addEventListener('click', () => {
-            if (!window.confirm('کیا یہ قسط حذف کرنی ہے؟ باقی رقم خودکار واپس آجائے گی۔')) return;
-            entry.payments.splice(i, 1);
+          delBtn.addEventListener('click', async () => {
+            const msg = 'کیا یہ قسط حذف کرنی ہے؟ باقی رقم خودکار واپس آجائے گی۔';
+            const ok = typeof window.ui_confirm === 'function'
+              ? await window.ui_confirm(msg)
+              : window.confirm(msg);
+            if (!ok) return;
+            if (editingTempPaymentId === p.id) editingTempPaymentId = null;
+            const idx = entry.payments.findIndex(x => x.id === p.id);
+            if (idx !== -1) entry.payments.splice(idx, 1);
             save();
             renderTempPaymentDialogContent(entry);
             renderTempLedger();
           });
 
-          row.append(info, delBtn);
+          actions.append(editBtn, delBtn);
+          row.append(info, actions);
           histList.append(row);
         });
       }
@@ -2693,18 +2741,50 @@
       const note = formatAllah($('temp-pay-note').value.trim()).slice(0, 300);
 
       if (amt === null || amt <= 0n) { errEl.textContent = 'برائے کرم درست قسط رقم درج کریں۔'; $('temp-pay-amount').focus(); return; }
-      if (amt > sum.remaining) {
-        errEl.textContent = `رقم باقی رقم (${formatAmount(sum.remaining, { withDecimals: sum.hasDec })}) سے زیادہ نہیں ہو سکتی۔`;
-        $('temp-pay-amount').focus();
-        return;
-      }
       if (!validDate(date)) { errEl.textContent = 'درست تاریخ منتخب کریں۔'; return; }
 
       if (!Array.isArray(entry.payments)) entry.payments = [];
-      entry.payments.push({ id: uuid(), date, amount: minorToDecimalString(amt), note });
+
+      if (editingTempPaymentId) {
+        const targetPay = entry.payments.find(p => p.id === editingTempPaymentId);
+        if (!targetPay) {
+          editingTempPaymentId = null;
+          renderTempPaymentDialogContent(entry);
+          return;
+        }
+        const oldAmt = parseAmount(targetPay.amount) || 0n;
+        const maxAllowed = sum.remaining + oldAmt;
+        if (amt > maxAllowed) {
+          errEl.textContent = `رقم کل باقی گنجائش (${formatAmount(maxAllowed, { withDecimals: sum.hasDec || maxAllowed % 100n !== 0n })}) سے زیادہ نہیں ہو سکتی۔`;
+          $('temp-pay-amount').focus();
+          return;
+        }
+        targetPay.amount = minorToDecimalString(amt);
+        targetPay.date = date;
+        targetPay.note = note;
+        editingTempPaymentId = null;
+      } else {
+        if (amt > sum.remaining) {
+          errEl.textContent = `رقم باقی رقم (${formatAmount(sum.remaining, { withDecimals: sum.hasDec })}) سے زیادہ نہیں ہو سکتی۔`;
+          $('temp-pay-amount').focus();
+          return;
+        }
+        entry.payments.push({ id: uuid(), date, amount: minorToDecimalString(amt), note });
+      }
       save();
       renderTempPaymentDialogContent(entry);
       renderTempLedger();
+    });
+
+    $('btn-temp-pay-cancel')?.addEventListener('click', () => {
+      editingTempPaymentId = null;
+      const entryId = $('temp-pay-entry-id').value;
+      const entry = getTempLedger().find(x => x.id === entryId);
+      if (entry) renderTempPaymentDialogContent(entry);
+    });
+
+    $('temp-payment-dialog')?.addEventListener('close', () => {
+      editingTempPaymentId = null;
     });
 
     $('btn-temp-pay-full')?.addEventListener('click', () => {

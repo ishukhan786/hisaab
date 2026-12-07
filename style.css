@@ -288,7 +288,7 @@ tfoot.register-totals .totals-row>th{font-size:calc(var(--entry-font) + 2px);fon
   #rows>tr>td,.paper #rows>tr>td,.paper #rows td{height:1.05cm!important;min-height:1.05cm!important;padding:0;vertical-align:middle;text-align:center}
   #rows .print-value{display:inline-block;vertical-align:middle;text-align:center;font-size:var(--entry-font);line-height:1.45;transform:none}
   #rows td.col-place .print-value{transform:none}
-  #rows td.number,#rows input.amount+.print-value,#rows input.phone+.print-value,#total-balance,#total-aed,#total-pkr{transform:translateY(0);text-align:center}
+  #rows td.number,#rows input.amount+.print-value,#rows input.phone+.print-value,#total-balance,#total-aed,#total-pkr{transform:none;text-align:center}
   input.amount+.print-value,input.phone+.print-value,#total-balance,#total-aed,#total-pkr{font-size:var(--entry-font);font-weight:700}
   #rows td.col-pkr,#rows input[data-field="pkr"]+.print-value,#total-pkr{text-align:left}
   #rows input[data-field="pkr"]+.print-value,#total-pkr{padding:0 8px}
