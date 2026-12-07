@@ -187,9 +187,10 @@
           remove.type='button';
           remove.textContent='×';
           remove.setAttribute('aria-label','روزنامچہ انٹری حذف کریں');
-          remove.onclick=()=>{
+          remove.onclick=async()=>{
             if(hasData(r)){
-              if(typeof confirm==='function'&&!confirm('کیا آپ واقعی روزنامچہ کی یہ انٹری حذف کرنا چاہتے ہیں؟'))return;
+              const ok=typeof window.ui_confirm==='function'?await window.ui_confirm('کیا آپ واقعی روزنامچہ کی یہ انٹری حذف کرنا چاہتے ہیں؟'):(typeof confirm==='function'?confirm('کیا آپ واقعی روزنامچہ کی یہ انٹری حذف کرنا چاہتے ہیں؟'):true);
+              if(!ok)return;
               undo={row:structuredClone(r),index:data().rows.indexOf(r)};
             }
             data().rows=data().rows.filter(x=>x.id!==r.id);

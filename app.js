@@ -1396,7 +1396,7 @@
       text.hidden = true;
       badge.hidden = false;
       badge.className = 'diff-badge danger';
-      badge.textContent = `فرق: +${formatted(absDiff)} ${currLabel}`;
+      badge.textContent = `فرق: ${formatted(absDiff)} ${currLabel} زیادہ ہے`;
     } else {
       banner.className = 'audit-status-banner warning';
       icon.textContent = '▼';
@@ -1404,7 +1404,7 @@
       text.hidden = true;
       badge.hidden = false;
       badge.className = 'diff-badge warning';
-      badge.textContent = `فرق: -${formatted(absDiff)} ${currLabel}`;
+      badge.textContent = `فرق: ${formatted(absDiff)} ${currLabel} کم ہے`;
     }
   }
 
@@ -1811,6 +1811,7 @@
     paper?.classList.toggle('mixed-currencies', mixed);
     const currLabel = isAfn ? 'افغانی' : (selectedBranch === '' && hasAnyAfn ? 'روپیہ / افغانی' : 'روپیہ');
     if ($('th-currency')) $('th-currency').textContent = currLabel;
+    if ($('summary-currency-label')) $('summary-currency-label').textContent = currLabel;
     if ($('total-pkr')) $('total-pkr').title = isAfn ? 'کل افغانی' : 'کل روپیہ';
     const totalWordsLbl = document.querySelector('tfoot.register-totals .totals-row td.col-words .total-words-label');
     if (totalWordsLbl) totalWordsLbl.textContent = isAfn ? 'کل افغانی' : 'کل پاکستانی';
@@ -2195,18 +2196,29 @@
     const tdReceipt = document.createElement('td'); tdReceipt.className = 'col-receipt no-print'; tr.append(tdReceipt);
     const td = document.createElement('td'); td.className = 'no-print'; const del = document.createElement('button'); del.type = 'button'; del.className = 'delete'; del.textContent = '×'; del.title = 'انٹری حذف کریں'; del.setAttribute('aria-label', 'انٹری حذف کریں');
     if (rLocked) del.disabled = true;
-    del.onclick = e => {
+    del.onclick = async e => {
       e.stopPropagation();
       e.preventDefault();
       const index = state.rows.findIndex(r => r.id === row.id);
       if (index < 0) return;
       if (populated(row)) {
-        if (typeof confirm === 'function' && !confirm('کیا آپ واقعی یہ انٹری حذف کرنا چاہتے ہیں؟')) return;
+        const ok = typeof window.ui_confirm === 'function'
+          ? await window.ui_confirm('کیا آپ واقعی یہ انٹری حذف کرنا چاہتے ہیں؟')
+          : (typeof confirm === 'function' ? confirm('کیا آپ واقعی یہ انٹری حذف کرنا چاہتے ہیں؟') : true);
+        if (!ok) return;
       }
+      const latestIdx = state.rows.findIndex(r => r.id === row.id);
+      if (latestIdx < 0) return;
       editingRowIds.delete(row.id);
-      state.rows.splice(index, 1);
+      state.rows.splice(latestIdx, 1);
+      markRowDeleted(row.id);
       render();
       save(true);
+      const nextDraft = findDraftForBranch();
+      if (nextDraft) {
+        const draftInput = rowNodes.get(nextDraft.id)?.querySelector('[data-field="sender"]');
+        if (draftInput && !draftInput.disabled) draftInput.focus({ preventScroll: true });
+      }
     }; td.append(del); tr.append(td);
     return tr;
   }

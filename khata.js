@@ -978,9 +978,12 @@
       btnDel.className = 'btn-delete-row no-print';
       btnDel.textContent = '×';
       btnDel.title = 'سطر حذف کریں';
-      btnDel.onclick = () => {
+      btnDel.onclick = async () => {
         if (hasData(r)) {
-          if (typeof confirm === 'function' && !confirm('کیا آپ واقعی یہ انٹری حذف کرنا چاہتے ہیں؟')) return;
+          const ok = typeof window.ui_confirm === 'function'
+            ? await window.ui_confirm('کیا آپ واقعی یہ انٹری حذف کرنا چاہتے ہیں؟')
+            : (typeof confirm === 'function' ? confirm('کیا آپ واقعی یہ انٹری حذف کرنا چاہتے ہیں؟') : true);
+          if (!ok) return;
         }
         khata.rows = khata.rows.filter(x => x.id !== r.id);
         rowNodes.delete(r.id);

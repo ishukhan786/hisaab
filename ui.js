@@ -213,6 +213,7 @@
   const strip=document.createElement('section');strip.className='register-summary no-print';strip.setAttribute('aria-label','منتخب اندراجات کا مجموعہ');
   for(const [id,label] of [['total-orders-count','آرڈرز'],['total-balance','بقایا'],['total-aed','درہم'],['total-pkr','روپیہ'],['total-net-aed','موجودہ درہم']]){
     const card=document.createElement('div'),caption=document.createElement('span'),value=document.createElement('strong');caption.textContent=label;
+    if(id==='total-pkr'){caption.id='summary-currency-label';const thCurr=document.getElementById('th-currency');if(thCurr){const syncCurr=()=>{if(thCurr.textContent.trim())caption.textContent=thCurr.textContent.trim();};syncCurr();new MutationObserver(syncCurr).observe(thCurr,{subtree:true,childList:true,characterData:true});}}
     const source=document.getElementById(id);const sync=()=>{value.textContent=source.textContent.replace(/^[^:]*:\s*/,'');};sync();new MutationObserver(sync).observe(source,{subtree:true,childList:true,characterData:true});
     card.append(caption,value);strip.append(card);
   }
@@ -698,4 +699,60 @@
   }
   document.addEventListener('input', normalizeFieldDigits, true);
   document.addEventListener('compositionend', normalizeFieldDigits, true);
+})();
+
+// Fix Electron-on-Windows focus loss after native confirm/alert + provide instant in-app Urdu confirm dialog
+(() => {
+  if (window.electronAPI?.restoreWindowFocus) {
+    const nativeConfirm = window.confirm.bind(window);
+    const nativeAlert = window.alert.bind(window);
+    window.confirm = (msg) => {
+      const res = nativeConfirm(msg);
+      setTimeout(() => window.electronAPI.restoreWindowFocus(), 0);
+      return res;
+    };
+    window.alert = (msg) => {
+      const res = nativeAlert(msg);
+      setTimeout(() => window.electronAPI.restoreWindowFocus(), 0);
+      return res;
+    };
+  }
+
+  let confirmDlg = null;
+  window.ui_confirm = (message) => new Promise((resolve) => {
+    if (!document.body || typeof HTMLDialogElement === 'undefined') {
+      resolve(window.confirm(message));
+      return;
+    }
+    if (!confirmDlg) {
+      confirmDlg = document.createElement('dialog');
+      confirmDlg.id = 'hisaab-confirm-dialog';
+      confirmDlg.className = 'hisaab-confirm-dialog';
+      confirmDlg.innerHTML =
+        '<div class="hisaab-confirm-body">' +
+          '<p id="hisaab-confirm-msg" class="hisaab-confirm-msg"></p>' +
+          '<div class="hisaab-confirm-actions">' +
+            '<button id="hisaab-confirm-yes" type="button" class="btn-confirm-danger">ہاں، حذف کریں</button>' +
+            '<button id="hisaab-confirm-no" type="button" class="btn-confirm-cancel">منسوخ کریں</button>' +
+          '</div>' +
+        '</div>';
+      document.body.append(confirmDlg);
+    }
+    const msgEl = confirmDlg.querySelector('#hisaab-confirm-msg');
+    const yesBtn = confirmDlg.querySelector('#hisaab-confirm-yes');
+    const noBtn = confirmDlg.querySelector('#hisaab-confirm-no');
+    msgEl.textContent = String(message || '');
+    const finish = (val) => {
+      yesBtn.onclick = null;
+      noBtn.onclick = null;
+      confirmDlg.oncancel = null;
+      if (confirmDlg.open) confirmDlg.close();
+      resolve(val);
+    };
+    yesBtn.onclick = () => finish(true);
+    noBtn.onclick = () => finish(false);
+    confirmDlg.oncancel = (e) => { e.preventDefault(); finish(false); };
+    if (!confirmDlg.open) confirmDlg.showModal();
+    yesBtn.focus();
+  });
 })();

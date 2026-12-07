@@ -30,6 +30,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getAutoBackups: () => ipcRenderer.invoke('get-auto-backups'),
   readAutoBackup: (filename) => ipcRenderer.invoke('read-auto-backup', filename),
   openBackupsFolder: () => ipcRenderer.invoke('open-backups-folder'),
+  restoreWindowFocus: () => ipcRenderer.invoke('restore-window-focus'),
   onMenuAction: (callback) => {
     ipcRenderer.on('menu-action', (_event, action) => callback(action));
   }

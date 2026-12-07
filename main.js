@@ -164,6 +164,21 @@ ipcMain.on('database-patch-sync', (event, payload = {}) => {
   }
 });
 
+// Fix Electron-on-Windows native dialog focus-loss bug (restores webContents keyboard focus)
+ipcMain.handle('restore-window-focus', (event) => {
+  try {
+    trustedFrame(event);
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.blur();
+      mainWindow.focus();
+      mainWindow.webContents.focus();
+    }
+    return true;
+  } catch (_) {
+    return false;
+  }
+});
+
 // Trusted renderer frame only
 ipcMain.handle('external-backup-status', async (event) => {
   trustedFrame(event);

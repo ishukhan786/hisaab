@@ -11637,27 +11637,44 @@ html[data-theme="dark"] .party-date-dialog .btn-party-reset:hover {
     line-height: 1.25 !important;
   }
 
-  /* COMPACT APP UI ENTRY ROW HEIGHT: 0.80cm (Screen Only; Print stays 1.05cm) */
+  /* APP UI ENTRY ROW HEIGHT: 1.20cm (fits Baqaya reference pill + amount cleanly; Print stays 1.05cm) */
   html body.app-shell #rows > tr > td {
-    height: 0.80cm !important;
-    min-height: 0.80cm !important;
+    height: 1.20cm !important;
+    min-height: 1.20cm !important;
     padding-top: 0 !important;
     padding-bottom: 0 !important;
     vertical-align: middle !important;
   }
   html body.app-shell #rows > tr > td input:not(.bal-type-input) {
-    height: 0.80cm !important;
-    min-height: 0.80cm !important;
-    padding-top: 1px !important;
+    height: 1.20cm !important;
+    min-height: 1.20cm !important;
+    padding-top: 2px !important;
+    padding-bottom: 2px !important;
+    line-height: 1.35 !important;
+  }
+  html body.app-shell #rows > tr > td.col-balance:has(.bal-type-input.visible) input[data-field="balance"] {
+    padding-top: 20px !important;
     padding-bottom: 1px !important;
-    line-height: 1.25 !important;
+    line-height: 1.2 !important;
+  }
+  html body.app-shell #rows > tr > td.col-balance .bal-type-input {
+    top: 2px !important;
+    right: 3px !important;
+    left: 3px !important;
+    width: calc(100% - 6px) !important;
+    max-width: none !important;
+    height: 18px !important;
+    min-height: 18px !important;
+    font-size: 10.5px !important;
+    line-height: 1.2 !important;
+    padding: 0 4px !important;
   }
   html body.app-shell #rows > tr > td textarea,
   html body.app-shell #rows > tr > td.col-place textarea {
     height: auto !important;
-    min-height: 0.80cm !important;
-    padding: 1px 6px !important;
-    line-height: 1.35 !important;
+    min-height: 1.20cm !important;
+    padding: 4px 6px !important;
+    line-height: 1.45 !important;
   }
   html body.app-shell #rows > tr > td.number,
   html body.app-shell #rows > tr > td .serial-cell {
@@ -11730,7 +11747,7 @@ html[data-theme="dark"] .party-date-dialog .btn-party-reset:hover {
     gap: 4px !important;
   }
   html body.app-shell #rows > tr {
-    contain-intrinsic-size: auto 30px;
+    contain-intrinsic-size: auto 46px;
   }
 
   /* PARTY SECTION: 10% SMALLER TEXT SIZE (14.5px -> 13px) */
@@ -11801,6 +11818,88 @@ html[data-theme="dark"] .party-date-dialog .btn-party-reset:hover {
   html[data-theme="dark"] .app-shell #register-audit-panel #audit-result-banner .diff-badge.warning {
     background: #eab308 !important;
     color: #422006 !important;
+  }
+
+  /* IN-APP URDU CONFIRM DIALOG (Small Crisp Mini Popup — No Full-Screen Blur) */
+  html body.app-shell dialog#hisaab-confirm-dialog.hisaab-confirm-dialog {
+    position: fixed !important;
+    inset: 0 !important;
+    margin: auto !important;
+    padding: 0 !important;
+    border: 1.5px solid #94a3b8 !important;
+    border-radius: 12px !important;
+    width: 300px !important;
+    min-width: 0 !important;
+    max-width: 90vw !important;
+    height: fit-content !important;
+    min-height: 0 !important;
+    max-height: fit-content !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.22), 0 0 0 1px rgba(15, 23, 42, 0.06) !important;
+    direction: rtl;
+  }
+  html body.app-shell dialog#hisaab-confirm-dialog.hisaab-confirm-dialog::backdrop {
+    background: transparent !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .hisaab-confirm-body {
+    padding: 14px 16px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    text-align: center;
+  }
+  .hisaab-confirm-msg {
+    margin: 0;
+    font-size: 13.5px;
+    font-weight: 700;
+    line-height: 1.55;
+    color: inherit;
+    white-space: pre-line;
+  }
+  .hisaab-confirm-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  html body.app-shell dialog#hisaab-confirm-dialog .hisaab-confirm-actions button:not(#toggle-pwd-btn) {
+    min-width: 96px !important;
+    height: 32px !important;
+    min-height: 32px !important;
+    padding: 4px 12px !important;
+    border-radius: 8px !important;
+    font-size: 12.5px !important;
+    font-weight: 700 !important;
+    line-height: 1.2 !important;
+    cursor: pointer !important;
+  }
+  html body.app-shell dialog#hisaab-confirm-dialog #hisaab-confirm-yes:not(#toggle-pwd-btn) {
+    background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%) !important;
+    border: 1px solid #b91c1c !important;
+    color: #ffffff !important;
+    box-shadow: 0 2px 6px rgba(220, 38, 38, 0.28) !important;
+  }
+  html body.app-shell dialog#hisaab-confirm-dialog #hisaab-confirm-yes:not(#toggle-pwd-btn):hover {
+    background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%) !important;
+  }
+  html body.app-shell dialog#hisaab-confirm-dialog #hisaab-confirm-no:not(#toggle-pwd-btn) {
+    background: #f1f5f9 !important;
+    border: 1px solid #cbd5e1 !important;
+    color: #334155 !important;
+  }
+  html[data-theme="dark"] body.app-shell dialog#hisaab-confirm-dialog.hisaab-confirm-dialog {
+    background: #0f2119 !important;
+    border-color: #2d5a45 !important;
+    color: #ecfdf5 !important;
+  }
+  html[data-theme="dark"] body.app-shell dialog#hisaab-confirm-dialog #hisaab-confirm-no:not(#toggle-pwd-btn) {
+    background: #173024 !important;
+    border-color: #2d5a45 !important;
+    color: #d1fae5 !important;
   }
 }
 
