@@ -2397,16 +2397,11 @@ html[data-theme="dark"] .journal-opening-line {
   color: #a4c9b6 !important;
 }
 
-html[data-theme="dark"] #journal-opening {
-  color: #4eedb7 !important;
+html[data-theme="dark"] .journal-table td#journal-opening {
   font-family: Calibri, 'Segoe UI', Arial, sans-serif !important;
-  font-size: 18px !important;
   font-weight: 700 !important;
-  background: rgba(52, 211, 153, 0.12) !important;
-  padding: 3px 16px !important;
-  border-radius: 999px !important;
-  border: 1px solid rgba(52, 211, 153, 0.28) !important;
-  display: inline-block !important;
+  border-radius: 0 !important;
+  display: table-cell !important;
 }
 
 /* Journal Table Headings */
@@ -7805,7 +7800,7 @@ html[data-theme="dark"] .party-date-dialog .btn-party-reset:hover {
   html body.app-shell .journal-table .journal-balance,
   html body.app-shell .journal-table .bal-num,
   html body.app-shell .journal-table tfoot td {
-    font-size: var(--entry-font, 16px) !important;
+    font-size: var(--journal-font, var(--entry-font, 16px)) !important;
     font-weight: 700 !important;
   }
 
@@ -12024,6 +12019,575 @@ html[data-theme="dark"] .party-date-dialog .btn-party-reset:hover {
     border-color: rgba(52, 211, 153, 0.3) !important;
     color: #ecfdf5 !important;
   }
+
+  /* Roznamcha Table First Row: Opening Balance (ابتدائی بیلنس) */
+  html body.app-shell .journal-table tbody.journal-opening-tbody tr.journal-opening-row,
+  html body.app-shell .journal-table tbody.journal-opening-tbody tr.journal-opening-row > td {
+    background: #eef7f2 !important;
+    background-color: #eef7f2 !important;
+    height: 44px !important;
+    font-weight: 700 !important;
+  }
+  html body.app-shell .journal-table tbody.journal-opening-tbody tr.journal-opening-row > td.journal-serial {
+    background: #e3f1e9 !important;
+    color: #14533b !important;
+  }
+  html body.app-shell .journal-table tbody.journal-opening-tbody tr.journal-opening-row > td.journal-opening-detail {
+    color: #134e3a !important;
+    text-align: right !important;
+    padding: 4px 14px !important;
+    font-size: var(--journal-font, 16px) !important;
+  }
+  html[data-theme="dark"] body.app-shell .journal-table tbody.journal-opening-tbody tr.journal-opening-row,
+  html[data-theme="dark"] body.app-shell .journal-table tbody.journal-opening-tbody tr.journal-opening-row > td {
+    background: #142a1f !important;
+    background-color: #142a1f !important;
+    border-color: rgba(52, 211, 153, 0.22) !important;
+  }
+  html[data-theme="dark"] body.app-shell .journal-table tbody.journal-opening-tbody tr.journal-opening-row > td.journal-serial {
+    background: #173326 !important;
+    color: #6ee7b7 !important;
+  }
+  html[data-theme="dark"] body.app-shell .journal-table tbody.journal-opening-tbody tr.journal-opening-row > td.journal-opening-detail {
+    color: #d1fae5 !important;
+  }
+
+  /* Roznamcha Cash Summary Cards — Unique Background Colors (Light & Dark App UI) */
+  html body.app-shell .cash-summary-grid .cash-item:nth-child(1) {
+    background: linear-gradient(180deg, #f1f4ff 0%, #e4ebff 100%) !important;
+    border-color: #c7d2fe !important;
+  }
+  html body.app-shell .cash-summary-grid .cash-item:nth-child(1) > span { color: #3730a3 !important; }
+  html body.app-shell .cash-summary-grid .cash-item:nth-child(1) > strong { color: #1e1b4b !important; }
+
+  html body.app-shell .cash-summary-grid .cash-item:nth-child(2) {
+    background: linear-gradient(180deg, #ecfdf5 0%, #d5fae7 100%) !important;
+    border-color: #86efac !important;
+  }
+  html body.app-shell .cash-summary-grid .cash-item:nth-child(2) > span { color: #065f46 !important; }
+  html body.app-shell .cash-summary-grid .cash-item:nth-child(2) > strong { color: #047857 !important; }
+
+  html body.app-shell .cash-summary-grid .cash-item:nth-child(3) {
+    background: linear-gradient(180deg, #fff1f2 0%, #ffe0e4 100%) !important;
+    border-color: #fda4af !important;
+  }
+  html body.app-shell .cash-summary-grid .cash-item:nth-child(3) > span { color: #9f1239 !important; }
+  html body.app-shell .cash-summary-grid .cash-item:nth-child(3) > strong { color: #be123c !important; }
+
+  html body.app-shell .cash-summary-grid .cash-item:nth-child(4) {
+    background: linear-gradient(180deg, #f0f9ff 0%, #dcf1fe 100%) !important;
+    border-color: #93c5fd !important;
+  }
+  html body.app-shell .cash-summary-grid .cash-item:nth-child(4) > span { color: #075985 !important; }
+  html body.app-shell .cash-summary-grid .cash-item:nth-child(4) > strong { color: #0369a1 !important; }
+
+  html body.app-shell .cash-summary-grid .cash-item:nth-child(5) {
+    background: linear-gradient(180deg, #f0fdfa 0%, #d2faf2 100%) !important;
+    border: 1.5px solid #2dd4bf !important;
+  }
+  html body.app-shell .cash-summary-grid .cash-item:nth-child(5) > label { color: #115e59 !important; }
+
+  html body.app-shell .cash-summary-grid .cash-item:nth-child(6) {
+    background: linear-gradient(180deg, #fffbeb 0%, #fef0c3 100%) !important;
+    border-color: #fcd34d !important;
+  }
+  html body.app-shell .cash-summary-grid .cash-item:nth-child(6) > span { color: #92400e !important; }
+
+  /* Dark Mode Unique Cash Summary Cards */
+  html[data-theme="dark"] body.app-shell .cash-summary-grid .cash-item:nth-child(1) {
+    background: linear-gradient(180deg, #1b2238 0%, #151b2e 100%) !important;
+    border-color: rgba(129, 140, 248, 0.34) !important;
+  }
+  html[data-theme="dark"] body.app-shell .cash-summary-grid .cash-item:nth-child(1) > span { color: #a5b4fc !important; }
+  html[data-theme="dark"] body.app-shell .cash-summary-grid .cash-item:nth-child(1) > strong { color: #e0e7ff !important; }
+
+  html[data-theme="dark"] body.app-shell .cash-summary-grid .cash-item:nth-child(2) {
+    background: linear-gradient(180deg, #122d22 0%, #0e241b 100%) !important;
+    border-color: rgba(52, 211, 153, 0.34) !important;
+  }
+  html[data-theme="dark"] body.app-shell .cash-summary-grid .cash-item:nth-child(2) > span { color: #6ee7b7 !important; }
+  html[data-theme="dark"] body.app-shell .cash-summary-grid .cash-item:nth-child(2) > strong { color: #34d399 !important; }
+
+  html[data-theme="dark"] body.app-shell .cash-summary-grid .cash-item:nth-child(3) {
+    background: linear-gradient(180deg, #2e171d 0%, #241116 100%) !important;
+    border-color: rgba(251, 113, 133, 0.34) !important;
+  }
+  html[data-theme="dark"] body.app-shell .cash-summary-grid .cash-item:nth-child(3) > span { color: #fda4af !important; }
+  html[data-theme="dark"] body.app-shell .cash-summary-grid .cash-item:nth-child(3) > strong { color: #fb7185 !important; }
+
+  html[data-theme="dark"] body.app-shell .cash-summary-grid .cash-item:nth-child(4) {
+    background: linear-gradient(180deg, #122839 0%, #0d1f2d 100%) !important;
+    border-color: rgba(56, 189, 248, 0.34) !important;
+  }
+  html[data-theme="dark"] body.app-shell .cash-summary-grid .cash-item:nth-child(4) > span { color: #7dd3fc !important; }
+  html[data-theme="dark"] body.app-shell .cash-summary-grid .cash-item:nth-child(4) > strong { color: #bae6fd !important; }
+
+  html[data-theme="dark"] body.app-shell .cash-summary-grid .cash-item:nth-child(5) {
+    background: linear-gradient(180deg, #112e2b 0%, #0d2422 100%) !important;
+    border-color: rgba(45, 212, 191, 0.42) !important;
+  }
+  html[data-theme="dark"] body.app-shell .cash-summary-grid .cash-item:nth-child(5) > label { color: #5eead4 !important; }
+
+  html[data-theme="dark"] body.app-shell .cash-summary-grid .cash-item:nth-child(6) {
+    background: linear-gradient(180deg, #2d2312 0%, #231b0e 100%) !important;
+    border-color: rgba(251, 191, 36, 0.36) !important;
+  }
+  html[data-theme="dark"] body.app-shell .cash-summary-grid .cash-item:nth-child(6) > span { color: #fde68a !important; }
+
+  /* Roznamcha Unified Font Size & Uniform Numeric Font Family Across Entire Table */
+  html body.app-shell .journal-table thead th,
+  html body.app-shell .journal-table td.journal-serial,
+  html body.app-shell .journal-table td.journal-opening-detail,
+  html body.app-shell .journal-table td textarea,
+  html body.app-shell .journal-table td input,
+  html body.app-shell .journal-table .journal-balance,
+  html body.app-shell .journal-table .bal-num,
+  html body.app-shell .journal-table tfoot th,
+  html body.app-shell .journal-table tfoot td {
+    font-size: var(--journal-font, 16px) !important;
+    font-weight: 700 !important;
+  }
+  html body.app-shell .journal-table td.journal-serial,
+  html body.app-shell .journal-table td input,
+  html body.app-shell .journal-table .journal-money,
+  html body.app-shell .journal-table .journal-balance,
+  html body.app-shell .journal-table .bal-num,
+  html body.app-shell .journal-table tfoot td {
+    font-family: Calibri, 'Segoe UI', Arial, sans-serif !important;
+    font-variant-numeric: lining-nums tabular-nums !important;
+  }
+  html body.app-shell .journal-table .bal-tag,
+  html body.app-shell #journal-closing .bal-tag {
+    font-size: calc(var(--journal-font, 16px) * 0.82) !important;
+    font-weight: 700 !important;
+  }
+
+  /* Andraj Register: Minimalist Borderless Transfer / Edit / Delete Icon Trio (Left-aligned, Equal Spacing) */
+  html body.app-shell #register-page .paper th.col-receipt {
+    width: 96px !important;
+    min-width: 96px !important;
+    text-align: left !important;
+    padding-inline: 10px !important;
+  }
+  html body.app-shell #register-page .paper td.col-receipt {
+    padding: 0 8px !important;
+    text-align: left !important;
+  }
+  html body.app-shell #register-page .row-action-btns {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    gap: 6px !important;
+    width: 100% !important;
+  }
+  html body.app-shell #register-page .paper td.col-receipt button.reg-icon-btn:not(#toggle-pwd-btn) {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 26px !important;
+    min-width: 26px !important;
+    height: 26px !important;
+    min-height: 26px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border-radius: 6px !important;
+    background: transparent !important;
+    background-image: none !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    outline: none !important;
+    cursor: pointer !important;
+    transition: background-color 0.14s ease, transform 0.14s ease, color 0.14s ease !important;
+  }
+  html body.app-shell #register-page .paper td.col-receipt button.move-party-btn.reg-icon-btn {
+    color: #d97706 !important;
+  }
+  html body.app-shell #register-page .paper td.col-receipt button.move-party-btn.reg-icon-btn:hover:not(:disabled) {
+    background: rgba(217, 119, 6, 0.12) !important;
+    color: #b45309 !important;
+    transform: scale(1.1) !important;
+  }
+  html body.app-shell #register-page .paper td.col-receipt button.row-edit-btn.reg-icon-btn {
+    color: #0d9488 !important;
+  }
+  html body.app-shell #register-page .paper td.col-receipt button.row-edit-btn.reg-icon-btn:hover:not(:disabled) {
+    background: rgba(13, 148, 136, 0.12) !important;
+    color: #0f766e !important;
+    transform: scale(1.1) !important;
+  }
+  html body.app-shell #register-page .paper td.col-receipt button.row-edit-btn.reg-icon-btn.is-editing {
+    background: rgba(16, 185, 129, 0.16) !important;
+    color: #059669 !important;
+  }
+  html body.app-shell #register-page .paper td.col-receipt button.delete.reg-icon-btn {
+    color: #e11d48 !important;
+  }
+  html body.app-shell #register-page .paper td.col-receipt button.delete.reg-icon-btn:hover:not(:disabled) {
+    background: rgba(225, 29, 72, 0.12) !important;
+    color: #be123c !important;
+    transform: scale(1.1) !important;
+  }
+  html[data-theme="dark"] body.app-shell #register-page .paper td.col-receipt button.move-party-btn.reg-icon-btn {
+    color: #fbbf24 !important;
+  }
+  html[data-theme="dark"] body.app-shell #register-page .paper td.col-receipt button.row-edit-btn.reg-icon-btn {
+    color: #2dd4bf !important;
+  }
+  html[data-theme="dark"] body.app-shell #register-page .paper td.col-receipt button.row-edit-btn.reg-icon-btn.is-editing {
+    background: rgba(52, 211, 153, 0.2) !important;
+    color: #6ee7b7 !important;
+  }
+  html[data-theme="dark"] body.app-shell #register-page .paper td.col-receipt button.delete.reg-icon-btn {
+    color: #fb7185 !important;
+  }
+
+  /* Roznamcha: Same Minimalist Borderless Edit & Delete Icon Pair */
+  html body.app-shell .journal-table td.journal-actions-td button:is(.journal-edit-btn, .journal-delete):not(#toggle-pwd-btn) {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 26px !important;
+    min-width: 26px !important;
+    height: 26px !important;
+    min-height: 26px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border-radius: 6px !important;
+    background: transparent !important;
+    background-image: none !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    outline: none !important;
+  }
+  html body.app-shell .journal-table td.journal-actions-td button:is(.journal-edit-btn, .journal-delete)[hidden] {
+    display: none !important;
+  }
+  html body.app-shell .journal-table td.journal-actions-td button.journal-edit-btn { color: #0d9488 !important; }
+  html body.app-shell .journal-table td.journal-actions-td button.journal-edit-btn:hover { background: rgba(13, 148, 136, 0.12) !important; color: #0f766e !important; }
+  html body.app-shell .journal-table td.journal-actions-td button.journal-edit-btn.is-editing { background: rgba(16, 185, 129, 0.16) !important; color: #059669 !important; }
+  html body.app-shell .journal-table td.journal-actions-td button.journal-delete { color: #e11d48 !important; }
+  html body.app-shell .journal-table td.journal-actions-td button.journal-delete:hover { background: rgba(225, 29, 72, 0.12) !important; color: #be123c !important; }
+  html[data-theme="dark"] body.app-shell .journal-table td.journal-actions-td button.journal-edit-btn { color: #2dd4bf !important; }
+  html[data-theme="dark"] body.app-shell .journal-table td.journal-actions-td button.journal-edit-btn.is-editing { background: rgba(52, 211, 153, 0.2) !important; color: #6ee7b7 !important; }
+  html[data-theme="dark"] body.app-shell .journal-table td.journal-actions-td button.journal-delete { color: #fb7185 !important; }
+
+  /* ==========================================================================
+     ANDRAJ REGISTER — COHESIVE MODERN SAAS UI REFACTOR
+     (Eliminates Rainbow Effect, Standardizes 12px/8px Radii, Calm Hierarchy,
+      Clean White Summary Cards without Legacy Top Lines, Proper Breathing Room)
+     ========================================================================== */
+
+  /* 1. Calm Neutral Canvas & Standardized Radii */
+  html body.app-shell {
+    background: #f8fafc !important;
+  }
+  html body.app-shell .top-nav {
+    background: #ffffff !important;
+    border-bottom: 1px solid #e2e8f0 !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+  }
+
+  /* Neutralize Rainbow Top-Bar Buttons (Summary, Output, More, Today, Date Nav) */
+  html body.app-shell :is(#summary-open, #today-btn, .date-today-btn, .output-menu > summary, .more-menu > summary, #toggle-range, #toggle-toolbar, #manage-branches, #reset-filters):not(#toggle-pwd-btn) {
+    background: #ffffff !important;
+    background-image: none !important;
+    color: #334155 !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 8px !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+    font-weight: 600 !important;
+    translate: none !important;
+  }
+  html body.app-shell :is(#summary-open, #today-btn, .date-today-btn, .output-menu > summary, .more-menu > summary, #toggle-range, #toggle-toolbar, #manage-branches, #reset-filters):not(#toggle-pwd-btn):hover:not(:disabled) {
+    background: #f8fafc !important;
+    border-color: #cbd5e1 !important;
+    color: #0f172a !important;
+    box-shadow: 0 2px 4px rgba(15, 23, 42, 0.06) !important;
+    translate: none !important;
+  }
+
+  /* Primary Action Button (Single Emerald Accent: Print) */
+  html body.app-shell #print:not(#toggle-pwd-btn) {
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
+    color: #ffffff !important;
+    border: 1px solid #059669 !important;
+    border-radius: 8px !important;
+    box-shadow: 0 2px 6px rgba(5, 150, 105, 0.22) !important;
+    font-weight: 700 !important;
+  }
+  html body.app-shell #print:not(#toggle-pwd-btn):hover:not(:disabled) {
+    background: linear-gradient(135deg, #059669 0%, #047857 100%) !important;
+    box-shadow: 0 4px 10px rgba(5, 150, 105, 0.3) !important;
+    translate: none !important;
+  }
+
+  /* Unified Search Bar & Date Inputs (8px radius, 1px light grey border) */
+  html body.app-shell .search-wrap,
+  html body.app-shell #search,
+  html body.app-shell .date-nav,
+  html body.app-shell #entry-date {
+    border-radius: 8px !important;
+  }
+  html body.app-shell .search-wrap {
+    border: 1px solid #e2e8f0 !important;
+    background: #ffffff !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03) !important;
+  }
+  html body.app-shell .search-wrap:focus-within {
+    border-color: #059669 !important;
+    box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.12) !important;
+  }
+
+  /* 2. Party Tabs Bar — Breathing Room & Primary Emerald Active State (No Aggressive Orange) */
+  html body.app-shell #party-tabs-bar.party-tabs-bar {
+    background: #ffffff !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 12px !important;
+    padding: 10px 16px !important;
+    gap: 10px !important;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05) !important;
+  }
+  html body.app-shell #party-tabs-bar .party-tabs-list {
+    gap: 8px !important;
+  }
+  html body.app-shell #party-tabs-bar .party-tab {
+    background: #f8fafc !important;
+    background-image: none !important;
+    color: #475569 !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 8px !important;
+    padding: 6px 12px !important;
+    box-shadow: none !important;
+    font-weight: 600 !important;
+    transition: all 0.15s ease !important;
+  }
+  html body.app-shell #party-tabs-bar .party-tab:hover:not(.active) {
+    background: #f1f5f9 !important;
+    border-color: #cbd5e1 !important;
+    color: #0f172a !important;
+  }
+  html body.app-shell #party-tabs-bar .party-tab.active {
+    background: #059669 !important;
+    background-image: none !important;
+    color: #ffffff !important;
+    border: 1px solid #047857 !important;
+    border-radius: 8px !important;
+    box-shadow: 0 2px 6px rgba(5, 150, 105, 0.24) !important;
+    font-weight: 700 !important;
+  }
+  html body.app-shell #party-tabs-bar .party-tab.active .party-tab-count {
+    background: rgba(255, 255, 255, 0.22) !important;
+    color: #ffffff !important;
+  }
+
+  /* 3. Janch Partal Sticky Audit Bar — Clean Surface & 12px Radius */
+  html body.app-shell #register-audit-panel.register-audit-card {
+    background: #ffffff !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 12px !important;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05) !important;
+  }
+  html body.app-shell #register-audit-panel input {
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 8px !important;
+    background: #f8fafc !important;
+  }
+  html body.app-shell #register-audit-panel input:focus {
+    border-color: #059669 !important;
+    background: #ffffff !important;
+    box-shadow: 0 0 0 2px rgba(5, 150, 105, 0.14) !important;
+  }
+
+  /* 4. Main Register Paper Card — Standardized 12px Radius + Calm Header Badge */
+  html body.app-shell #register-page .paper {
+    background: #ffffff !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 12px !important;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+    overflow: hidden !important;
+  }
+  html body.app-shell #register-page .paper-head .head-party,
+  html body.app-shell #register-page .head-party {
+    background: #f0fdf4 !important;
+    background-image: none !important;
+    border: 1px solid #bbf7d0 !important;
+    border-radius: 10px !important;
+    color: #0f172a !important;
+    box-shadow: none !important;
+  }
+  html body.app-shell #register-page .paper-head .head-party .party-label,
+  html body.app-shell #register-page .paper-head .head-party #branch-heading,
+  html body.app-shell #register-page .paper-head .head-party .party-inline-serial label,
+  html body.app-shell #register-page .head-party * {
+    color: #0f172a !important;
+    text-shadow: none !important;
+  }
+  html body.app-shell #register-page .paper-head .head-party .party-inline-serial #start-serial,
+  html body.app-shell #register-page .head-party input {
+    background: #ffffff !important;
+    border: 1px solid #a7f3d0 !important;
+    border-radius: 6px !important;
+    color: #0f172a !important;
+  }
+
+  /* Calm Table Borders & Subtle Unfocused Inputs (Green Ring Only on Focus) */
+  html body.app-shell #register-page .paper thead th {
+    background: #f8fafc !important;
+    color: #475569 !important;
+    border-color: #e2e8f0 !important;
+    border-bottom: 1.5px solid #cbd5e1 !important;
+  }
+  html body.app-shell #register-page #rows > tr > td {
+    border-color: #e2e8f0 !important;
+  }
+  html body.app-shell #register-page #rows > tr.draft-row > td {
+    background: #fcfdfd !important;
+  }
+  html body.app-shell #register-page #rows td :is(input, textarea):not(:focus) {
+    border-color: transparent !important;
+    box-shadow: none !important;
+    outline: none !important;
+  }
+  html body.app-shell #register-page #rows td :is(input, textarea):focus {
+    background: #ffffff !important;
+    box-shadow: inset 0 0 0 1.5px #10b981 !important;
+    border-radius: 6px !important;
+    outline: none !important;
+  }
+
+  /* 5. Bottom 5 Summary Cards — Clean White Cards, No Legacy Colored Top Lines */
+  html body.app-shell #register-page .register-summary {
+    background: #f8fafc !important;
+    border-top: 1px solid #e2e8f0 !important;
+    gap: 10px !important;
+    padding: 12px 14px !important;
+  }
+  html body.app-shell #register-page .register-summary > div {
+    background: #ffffff !important;
+    background-image: none !important;
+    border: 1px solid #e2e8f0 !important;
+    border-top: 1px solid #e2e8f0 !important;
+    border-radius: 12px !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+    padding: 10px 14px !important;
+  }
+  html body.app-shell #register-page .register-summary > div::before,
+  html body.app-shell #register-page .register-summary > div::after {
+    display: none !important;
+  }
+  html body.app-shell #register-page .register-summary > div span {
+    color: #64748b !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+  }
+  html body.app-shell #register-page .register-summary > div strong {
+    color: #0f172a !important;
+    font-size: 19px !important;
+    font-weight: 800 !important;
+    font-variant-numeric: tabular-nums !important;
+  }
+
+  /* Dark Mode Parity for Cohesive Andraj Register UI */
+  html[data-theme="dark"] body.app-shell :is(#summary-open, #today-btn, .date-today-btn, .output-menu > summary, .more-menu > summary, #toggle-range, #toggle-toolbar, #manage-branches, #reset-filters):not(#toggle-pwd-btn) {
+    background: #13251c !important;
+    color: #d1fae5 !important;
+    border-color: rgba(52, 211, 153, 0.24) !important;
+  }
+  html[data-theme="dark"] body.app-shell #party-tabs-bar.party-tabs-bar,
+  html[data-theme="dark"] body.app-shell #register-audit-panel.register-audit-card,
+  html[data-theme="dark"] body.app-shell #register-page .paper {
+    background: #0f1c16 !important;
+    border-color: rgba(52, 211, 153, 0.2) !important;
+  }
+  html[data-theme="dark"] body.app-shell #party-tabs-bar .party-tab:not(.active) {
+    background: #13251c !important;
+    color: #9bcbb2 !important;
+    border-color: rgba(52, 211, 153, 0.22) !important;
+  }
+  html[data-theme="dark"] body.app-shell #party-tabs-bar .party-tab.active {
+    background: #059669 !important;
+    color: #ffffff !important;
+    border-color: #10b981 !important;
+  }
+  html[data-theme="dark"] body.app-shell #register-page .head-party {
+    background: #132a1f !important;
+    border-color: rgba(52, 211, 153, 0.3) !important;
+    color: #a7f3d0 !important;
+  }
+  html[data-theme="dark"] body.app-shell #register-page .head-party * {
+    color: #a7f3d0 !important;
+  }
+  html[data-theme="dark"] body.app-shell #register-page .head-party input {
+    background: #0b1610 !important;
+    border-color: rgba(52, 211, 153, 0.3) !important;
+    color: #f0fdf4 !important;
+  }
+  html[data-theme="dark"] body.app-shell #register-page .paper thead th {
+    background: #13251c !important;
+    color: #9bcbb2 !important;
+    border-color: rgba(52, 211, 153, 0.2) !important;
+  }
+  html[data-theme="dark"] body.app-shell #register-page #rows > tr > td {
+    border-color: rgba(52, 211, 153, 0.16) !important;
+  }
+  html[data-theme="dark"] body.app-shell #register-page #rows > tr.draft-row > td {
+    background: #101f18 !important;
+  }
+  html[data-theme="dark"] body.app-shell #register-page .register-summary {
+    background: #0c1712 !important;
+    border-top-color: rgba(52, 211, 153, 0.2) !important;
+  }
+  html[data-theme="dark"] body.app-shell #register-page .register-summary > div {
+    background: #13241b !important;
+    border-color: rgba(52, 211, 153, 0.22) !important;
+  }
+  html[data-theme="dark"] body.app-shell #register-page .register-summary > div span {
+    color: #94b8a6 !important;
+  }
+  html[data-theme="dark"] body.app-shell #register-page .register-summary > div strong {
+    color: #f0fdf4 !important;
+  }
+}
+
+@media print {
+  .journal-table thead th,
+  .journal-table td.journal-serial,
+  .journal-table td.journal-opening-detail,
+  .journal-table .journal-print-value,
+  .journal-table .journal-balance,
+  .journal-table .bal-num,
+  .journal-table tfoot th,
+  .journal-table tfoot td {
+    font-size: var(--journal-font, 16px) !important;
+    font-weight: 700 !important;
+  }
+  .journal-table td.journal-serial,
+  .journal-table .journal-money,
+  .journal-table .journal-balance,
+  .journal-table .bal-num,
+  .journal-table tfoot td {
+    font-family: Calibri, 'Segoe UI', Arial, sans-serif !important;
+    font-variant-numeric: lining-nums tabular-nums !important;
+  }
+  .journal-table .bal-tag,
+  #journal-closing .bal-tag {
+    font-size: calc(var(--journal-font, 16px) * 0.82) !important;
+    font-weight: 700 !important;
+  }
+  .cash-summary-heading,
+  .cash-summary-grid .cash-item {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  .cash-summary-heading {
+    background: #e6f2eb !important;
+  }
+  .cash-summary-grid .cash-item:nth-child(1) { background: #eef2ff !important; }
+  .cash-summary-grid .cash-item:nth-child(2) { background: #ecfdf5 !important; }
+  .cash-summary-grid .cash-item:nth-child(3) { background: #fff1f2 !important; }
+  .cash-summary-grid .cash-item:nth-child(4) { background: #f0f9ff !important; }
+  .cash-summary-grid .cash-item:nth-child(5) { background: #f0fdfa !important; }
+  .cash-summary-grid .cash-item:nth-child(6) { background: #fffbeb !important; }
 }
 
 

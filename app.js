@@ -1648,6 +1648,32 @@
   }
 
   /* FIX-16, FIX-17, FIX-18: decomposed applyFilter with DocumentFragment and debounced search */
+  function makeActionSvg(type) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('width', '16');
+    svg.setAttribute('height', '16');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', type === 'save' ? '2.4' : '1.85');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    const paths = type === 'transfer'
+      ? ['M4 7h13', 'M14 4l3 3-3 3', 'M20 17H7', 'M10 14l-3 3 3 3']
+      : type === 'edit'
+        ? ['M16.862 3.487a2.1 2.1 0 0 1 2.97 2.97L8.25 18.04 4 19.25l1.21-4.25L16.862 3.487z']
+        : type === 'save'
+          ? ['M5 13l4 4L19 7']
+          : ['M3 6h18', 'M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2', 'M6 6l1 14a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-14', 'M10 11v6', 'M14 11v6'];
+    for (const d of paths) {
+      const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      p.setAttribute('d', d);
+      svg.append(p);
+    }
+    return svg;
+  }
+
   function applyFilter(keepFocus = false, forPrint = false) {
     if (filterDebounceTimer && !keepFocus) {
       clearTimeout(filterDebounceTimer);
@@ -1757,11 +1783,20 @@
         rCell.replaceChildren();
         if (matched && populated(r)) {
           const actWrap = document.createElement('div'); actWrap.className = 'row-action-btns no-print';
+          const moveBtn = document.createElement('button');
+          moveBtn.type = 'button';
+          moveBtn.className = 'move-party-btn reg-icon-btn no-print';
+          moveBtn.append(makeActionSvg('transfer'));
+          moveBtn.title = 'اس انٹری کو دوسری پارٹی میں منتقل کریں';
+          moveBtn.setAttribute('aria-label', 'انٹری ' + val + ' دوسری پارٹی میں منتقل کریں');
+          if (rLocked) moveBtn.disabled = true;
+          moveBtn.onclick = e => { e.stopPropagation(); openMovePartyDialog(r, val); };
+
           const editBtn = document.createElement('button');
           editBtn.type = 'button';
-          editBtn.className = 'row-edit-btn no-print' + (isEditing ? ' is-editing' : '');
-          editBtn.textContent = isEditing ? '✓ محفوظ' : '✏️ ترمیم';
-          editBtn.title = isEditing ? 'ترمیم مکمل کریں اور قطار لاک کریں' : 'اس انٹری میں ترمیم کے لیے کلک کریں';
+          editBtn.className = 'row-edit-btn reg-icon-btn no-print' + (isEditing ? ' is-editing' : '');
+          editBtn.append(makeActionSvg(isEditing ? 'save' : 'edit'));
+          editBtn.title = isEditing ? 'ترمیم محفوظ کریں اور قطار لاک کریں' : 'اس انٹری میں ترمیم کے لیے کلک کریں';
           editBtn.setAttribute('aria-label', isEditing ? 'ترمیم محفوظ کریں' : 'انٹری ' + val + ' میں ترمیم کریں');
           if (rLocked) editBtn.disabled = true;
           editBtn.onclick = e => {
@@ -1779,10 +1814,38 @@
               if (firstInput) { firstInput.focus(); firstInput.select?.(); }
             }
           };
-          const moveBtn = document.createElement('button'); moveBtn.type = 'button'; moveBtn.className = 'move-party-btn no-print'; moveBtn.textContent = '⇄'; moveBtn.title = 'اس انٹری کو دوسری پارٹی میں منتقل کریں'; moveBtn.setAttribute('aria-label', 'انٹری ' + val + ' دوسری پارٹی میں منتقل کریں');
-          if (rLocked) moveBtn.disabled = true;
-          moveBtn.onclick = e => { e.stopPropagation(); openMovePartyDialog(r, val); };
-          actWrap.append(editBtn, moveBtn);
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'delete reg-icon-btn no-print';
+          delBtn.append(makeActionSvg('delete'));
+          delBtn.title = 'انٹری حذف کریں';
+          delBtn.setAttribute('aria-label', 'انٹری حذف کریں');
+          if (rLocked) delBtn.disabled = true;
+          delBtn.onclick = async e => {
+            e.stopPropagation();
+            e.preventDefault();
+            const index = state.rows.findIndex(x => x.id === r.id);
+            if (index < 0) return;
+            if (populated(r)) {
+              const ok = typeof window.ui_confirm === 'function'
+                ? await window.ui_confirm('کیا آپ واقعی یہ انٹری حذف کرنا چاہتے ہیں؟')
+                : (typeof confirm === 'function' ? confirm('کیا آپ واقعی یہ انٹری حذف کرنا چاہتے ہیں؟') : true);
+              if (!ok) return;
+            }
+            const latestIdx = state.rows.findIndex(x => x.id === r.id);
+            if (latestIdx < 0) return;
+            editingRowIds.delete(r.id);
+            state.rows.splice(latestIdx, 1);
+            markRowDeleted(r.id);
+            render();
+            save(true);
+            const nextDraft = findDraftForBranch();
+            if (nextDraft) {
+              const draftInput = rowNodes.get(nextDraft.id)?.querySelector('[data-field="sender"]');
+              if (draftInput && !draftInput.disabled) draftInput.focus({ preventScroll: true });
+            }
+          };
+          actWrap.append(moveBtn, editBtn, delBtn);
           rCell.append(actWrap);
         }
       }
@@ -2194,32 +2257,6 @@
     }, 0));
     const tdWords = document.createElement('td'); tdWords.className = 'col-words print-only'; tr.append(tdWords);
     const tdReceipt = document.createElement('td'); tdReceipt.className = 'col-receipt no-print'; tr.append(tdReceipt);
-    const td = document.createElement('td'); td.className = 'no-print'; const del = document.createElement('button'); del.type = 'button'; del.className = 'delete'; del.textContent = '×'; del.title = 'انٹری حذف کریں'; del.setAttribute('aria-label', 'انٹری حذف کریں');
-    if (rLocked) del.disabled = true;
-    del.onclick = async e => {
-      e.stopPropagation();
-      e.preventDefault();
-      const index = state.rows.findIndex(r => r.id === row.id);
-      if (index < 0) return;
-      if (populated(row)) {
-        const ok = typeof window.ui_confirm === 'function'
-          ? await window.ui_confirm('کیا آپ واقعی یہ انٹری حذف کرنا چاہتے ہیں؟')
-          : (typeof confirm === 'function' ? confirm('کیا آپ واقعی یہ انٹری حذف کرنا چاہتے ہیں؟') : true);
-        if (!ok) return;
-      }
-      const latestIdx = state.rows.findIndex(r => r.id === row.id);
-      if (latestIdx < 0) return;
-      editingRowIds.delete(row.id);
-      state.rows.splice(latestIdx, 1);
-      markRowDeleted(row.id);
-      render();
-      save(true);
-      const nextDraft = findDraftForBranch();
-      if (nextDraft) {
-        const draftInput = rowNodes.get(nextDraft.id)?.querySelector('[data-field="sender"]');
-        if (draftInput && !draftInput.disabled) draftInput.focus({ preventScroll: true });
-      }
-    }; td.append(del); tr.append(td);
     return tr;
   }
   function appendRow(row) { $('rows').append(createRowElement(row)); }
@@ -2787,14 +2824,23 @@
         const tr = document.createElement('tr');
         tr.title = `${fmtDate(d)} کا رجسٹر کھولیں`;
         tr.onclick = () => {
+          const curParty = selectedBranch.startsWith('b:') ? selectedBranch.slice(2) : (selectedBranch === '__unassigned' ? '' : null);
+          const hasInCur = curParty !== null && g.rows.some(r => (r.branch || '') === curParty);
+          if (!hasInCur && g.rows.length) {
+            const firstBranch = g.rows[0].branch || '';
+            selectedBranch = firstBranch ? ('b:' + firstBranch) : '__unassigned';
+          }
           state.date = d;
           $('date').value = d;
           $('all-dates').checked = false;
           $('date-from').value = '';
           $('date-to').value = '';
+          if ($('search')) $('search').value = '';
           if ($('range-drawer')) $('range-drawer').hidden = true;
           if ($('toggle-range')) $('toggle-range').classList.remove('active');
+          saveCurrentPartyDateFilter();
           save();
+          renderPartyTabs();
           applyFilter();
           $('summary-dialog').close();
         };
@@ -2829,12 +2875,18 @@
         const label = pName ? ('🏢 ' + pName) : 'بغیر پارٹی';
         tr.title = `${pName || 'بغیر پارٹی'} کا کھاتہ کھولیں`;
         tr.onclick = () => {
+          const targetKey = pName ? ('b:' + pName) : '__unassigned';
+          selectedBranch = targetKey;
           $('all-dates').checked = true;
           $('date-from').value = '';
           $('date-to').value = '';
+          if ($('search')) $('search').value = '';
           if ($('range-drawer')) $('range-drawer').hidden = true;
           if ($('toggle-range')) $('toggle-range').classList.remove('active');
-          selectPartyTab(pName ? ('b:' + pName) : '__unassigned');
+          saveCurrentPartyDateFilter();
+          save();
+          renderPartyTabs();
+          applyFilter();
           $('summary-dialog').close();
         };
         const tdParty = document.createElement('td'); tdParty.dir = 'rtl'; tdParty.className = 'summary-party-cell'; tdParty.textContent = label;
@@ -2875,6 +2927,12 @@
         const tr = document.createElement('tr');
         tr.title = `${fmtYearMonth(ym)} کی انٹریاں کھولیں`;
         tr.onclick = () => {
+          const curParty = selectedBranch.startsWith('b:') ? selectedBranch.slice(2) : (selectedBranch === '__unassigned' ? '' : null);
+          const hasInCur = curParty !== null && g.rows.some(r => (r.branch || '') === curParty);
+          if (!hasInCur && g.rows.length) {
+            const firstBranch = g.rows[0].branch || '';
+            selectedBranch = firstBranch ? ('b:' + firstBranch) : '__unassigned';
+          }
           const [y, m] = ym.split('-').map(Number);
           const lastDay = new Date(y, m, 0).getDate();
           const fromD = `${ym}-01`;
@@ -2882,12 +2940,13 @@
           $('all-dates').checked = false;
           $('date-from').value = fromD;
           $('date-to').value = toD;
+          if ($('search')) $('search').value = '';
           if ($('range-drawer')) $('range-drawer').hidden = true;
           if ($('toggle-range')) $('toggle-range').classList.add('active');
           saveCurrentPartyDateFilter();
           save();
-          applyFilter();
           renderPartyTabs();
+          applyFilter();
           $('summary-dialog').close();
         };
         const tdMonth = document.createElement('td'); tdMonth.dir = 'rtl'; tdMonth.className = 'summary-party-cell'; tdMonth.textContent = fmtYearMonth(ym);
@@ -3224,7 +3283,7 @@
   if ($('add-party-tab')) $('add-party-tab').onclick = () => openBranches();
   if ($('manage-parties-tab')) $('manage-parties-tab').onclick = () => openBranches();
   $('branch-dialog').addEventListener('close', () => { pendingBranchRow = null; });
-  function deleteParty(name) {
+  async function deleteParty(name) {
     if (!name || !state.branches.includes(name)) return;
     const populatedCount = state.rows.filter(r => r.branch === name && populated(r)).length;
     let confirmMsg = '';
@@ -3233,7 +3292,8 @@
     } else {
       confirmMsg = `کیا آپ واقعی پارٹی "${name}" کو حذف کرنا چاہتے ہیں؟`;
     }
-    if (!confirm(confirmMsg)) return;
+    const ok = typeof window.ui_confirm === 'function' ? await window.ui_confirm(confirmMsg) : confirm(confirmMsg);
+    if (!ok) return;
 
     state.rows = state.rows.filter(r => populated(r) || r.branch !== name);
     state.rows.forEach(r => {

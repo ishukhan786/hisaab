@@ -13,6 +13,9 @@ process.on('unhandledRejection', reason => {
 
 // P6: Only set App User Model ID on Windows platform
 if (process.platform === 'win32') {
+  // Prevent Chromium GPU process exit_code=34 (context lost / non-ASCII shader cache path) on Windows
+  app.disableHardwareAcceleration();
+  app.commandLine.appendSwitch('disable-gpu-shader-disk-cache');
   app.setAppUserModelId('com.ishtiaquddin.hisaab');
   try {
     const fsSync = require('fs');

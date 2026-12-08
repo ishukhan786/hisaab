@@ -148,6 +148,10 @@ function validateState(input) {
       khataIds.add(khata.id); khataCodes.add(code);
       if (khata.mobile !== undefined && !text(khata.mobile, 40)) invalid('khata mobile');
       if (khata.address !== undefined && !text(khata.address, 300)) invalid('khata address');
+      if (khata.creditLimit !== undefined && !text(khata.creditLimit, 40)) invalid('khata creditLimit');
+      if (khata.openingBalance !== undefined && !text(khata.openingBalance, 40)) invalid('khata openingBalance');
+      if (khata.openingType !== undefined && !['debit', 'credit'].includes(khata.openingType)) invalid('khata openingType');
+      if (khata.openingDate !== undefined && khata.openingDate !== '' && !validDate(khata.openingDate)) invalid('khata openingDate');
       if (khata.currency !== undefined && !['pkr', 'aed'].includes(khata.currency)) invalid('khata currency');
       if (khata.rows !== undefined) {
         if (!Array.isArray(khata.rows) || khata.rows.length > MAX_KHATA_ROWS) invalid('khata rows');

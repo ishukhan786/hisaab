@@ -255,11 +255,16 @@
       }
       usedIds.add(id);
 
+      const codeYear = (typeof fallbackDate === 'string' && /^\d{4}/.test(fallbackDate))
+        ? fallbackDate.slice(0, 4)
+        : String(new Date().getFullYear());
       let rawCode = typeof k.code === 'string' ? k.code.trim().toUpperCase() : '';
       rawCode = rawCode.replace(/[^A-Z0-9\-_ ]/g, '').slice(0, 40);
       let code = rawCode;
       if (!code || (code === 'KH-1001' && k.name === 'پہلا گاہک')) {
-        code = String(i + 1);
+        code = `${codeYear}-${String(i + 1).padStart(3, '0')}`;
+      } else if (/^\d{1,4}$/.test(code)) {
+        code = `${codeYear}-${String(parseInt(code, 10)).padStart(3, '0')}`;
       }
       const base = code;
       let n = 1;
@@ -271,10 +276,21 @@
       const mobile = typeof k.mobile === 'string' ? digits(k.mobile.trim().slice(0, 40)) : '';
       const address = typeof k.address === 'string' ? k.address.trim().slice(0, 300) : '';
       const currency = k.currency === 'aed' ? 'aed' : 'pkr';
+      const creditLimit = typeof k.creditLimit === 'string' ? digits(k.creditLimit.trim()).slice(0, 40) : '';
+      const openingBalance = typeof k.openingBalance === 'string' ? digits(k.openingBalance.trim()).slice(0, 40) : '';
+      const openingType = k.openingType === 'credit' ? 'credit' : 'debit';
+      const openingDate = typeof k.openingDate === 'string' && validDate(k.openingDate) ? k.openingDate : '';
       const rows = Array.isArray(k.rows)
         ? k.rows.map(r => normalizeRow(r, fallbackDate)).filter(Boolean).filter(hasData)
         : [];
-      return { id, code, name, mobile, address, currency, rows };
+      const out = { id, code, name, mobile, address, currency, rows };
+      if (creditLimit) out.creditLimit = creditLimit;
+      if (openingBalance) {
+        out.openingBalance = openingBalance;
+        out.openingType = openingType;
+        if (openingDate) out.openingDate = openingDate;
+      }
+      return out;
     }).filter(Boolean);
   }
 
@@ -347,6 +363,109 @@
     let tempStatusFilter = 'pending'; // 'pending' | 'settled' | 'all'
     let tempTypeFilter = 'all'; // 'all' | 'receivable' | 'payable'
     let editingTempPaymentId = null;
+    const editingKhataRowIds = new Set();
+    let entryTypeFilter = 'all'; // 'all' | 'banam' | 'jama'
+    let entrySearchQuery = '';
+    let lastFocusedDetailInput = null;
+    let khataFontSize = (() => {
+      try {
+        const saved = Number.parseInt(localStorage.getItem('hisaab-khata-font') || '', 10);
+        return Number.isInteger(saved) ? Math.max(10, Math.min(22, saved)) : 15;
+      } catch { return 15; }
+    })();
+    function applyKhataFont() {
+      document.documentElement.style.setProperty('--khata-font', khataFontSize + 'px');
+      const out = $('khata-font-size');
+      if (out) out.textContent = String(khataFontSize);
+      const dec = $('khata-font-smaller');
+      const inc = $('khata-font-larger');
+      if (dec) dec.disabled = khataFontSize <= 10;
+      if (inc) inc.disabled = khataFontSize >= 22;
+    }
+    function makeKhataIconSvg(type) {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('width', '16');
+      svg.setAttribute('height', '16');
+      svg.setAttribute('fill', 'none');
+      svg.setAttribute('stroke', 'currentColor');
+      svg.setAttribute('stroke-width', type === 'save' ? '2.4' : '1.85');
+      svg.setAttribute('stroke-linecap', 'round');
+      svg.setAttribute('stroke-linejoin', 'round');
+      svg.setAttribute('aria-hidden', 'true');
+      const paths = type === 'edit'
+        ? ['M16.862 3.487a2.1 2.1 0 0 1 2.97 2.97L8.25 18.04 4 19.25l1.21-4.25L16.862 3.487z']
+        : type === 'save'
+          ? ['M5 13l4 4L19 7']
+          : ['M3 6h18', 'M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2', 'M6 6l1 14a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-14', 'M10 11v6', 'M14 11v6'];
+      for (const d of paths) {
+        const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        p.setAttribute('d', d);
+        svg.append(p);
+      }
+      return svg;
+    }
+    function syncKhataRowLock(tr, r) {
+      const populated = hasData(r);
+      const isEditing = !populated || editingKhataRowIds.has(r.id);
+      tr.classList.toggle('is-row-locked', !isEditing);
+      tr.classList.toggle('is-row-editing', populated && isEditing);
+      const els = tr._els;
+      if (els) {
+        if (els.dateInput) els.dateInput.disabled = !isEditing;
+        if (els.detailInput) els.detailInput.readOnly = !isEditing;
+        if (els.banamInput) els.banamInput.readOnly = !isEditing;
+        if (els.jamaInput) els.jamaInput.readOnly = !isEditing;
+        if (els.editBtn) {
+          els.editBtn.hidden = !populated;
+          els.editBtn.replaceChildren(makeKhataIconSvg(isEditing ? 'save' : 'edit'));
+          els.editBtn.classList.toggle('is-editing', isEditing);
+          els.editBtn.title = isEditing ? 'تبدیلیاں محفوظ کر کے قطار لاک کریں' : 'اس انٹری میں ترمیم کریں';
+        }
+        if (els.delBtn) els.delBtn.hidden = !populated;
+      }
+    }
+    function sendWhatsAppReminder(khata, evalOverride = null) {
+      if (!khata) return;
+      const ev = evalOverride || evaluateKhataCached(khata);
+      let totD = 0n, totC = 0n;
+      for (const r of (khata.rows || [])) {
+        if (!hasData(r)) continue;
+        totD += parseAmount(r.debit) || 0n;
+        totC += parseAmount(r.credit) || 0n;
+      }
+      const bal = ev.running;
+      const absBal = bal < 0n ? -bal : bal;
+      const side = bal > 0n ? 'بنام (قابلِ وصول)' : bal < 0n ? 'جمع (واجب الادا)' : 'حساب برابر ✓';
+      const msg = [
+        `السلام علیکم ${khata.name}،`,
+        `تاریخ: ${formatDisplayDate(getToday())}`,
+        `آپ کے کھاتے (${khata.code}) کا تازہ حساب:`,
+        `کل بنام: ${formatAmount(totD, { withDecimals: ev.hasDec })}`,
+        `کل جمع: ${formatAmount(totC, { withDecimals: ev.hasDec })}`,
+        `موجودہ بقایا: ${formatAmount(absBal, { withDecimals: ev.hasDec })} — ${side}`,
+        bal > 0n ? 'برائے مہربانی جلد تصفیہ فرمائیں۔ شکریہ!' : 'شکریہ!'
+      ].join('\n');
+
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard.writeText(msg).catch(() => {});
+        }
+      } catch (_) {}
+
+      const rawPhone = digits(khata.mobile || '').replace(/[^\d]/g, '');
+      if (rawPhone.length >= 9) {
+        const waPhone = rawPhone.startsWith('0') && rawPhone.length === 11 ? '92' + rawPhone.slice(1) : rawPhone;
+        if (window.electronAPI && typeof window.electronAPI.openWhatsApp === 'function') {
+          window.electronAPI.openWhatsApp(waPhone, msg);
+        } else {
+          const url = `https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`;
+          window.open(url, '_blank', 'noopener,noreferrer');
+        }
+      } else {
+        alert('بقایا یاددہانی پیغام کاپی ہو گیا ہے (اس گاہک کا موبائیل نمبر درج نہیں، آپ WhatsApp میں پیسٹ کر سکتے ہیں)۔');
+      }
+    }
     let directorySort = (() => {
       try { return localStorage.getItem('hisaab-khata-sort') || 'default'; } catch (_) { return 'default'; }
     })();
@@ -411,18 +530,23 @@
     }
 
     function nextKhataCode() {
+      const year = getToday().slice(0, 4) || String(new Date().getFullYear());
       const list = getKhatas();
       let maxNum = 0;
+      const yearRe = new RegExp(`^${year}-(\\d+)$`);
       for (const k of list) {
         if (!k) continue;
         const raw = String(k.code || '').trim();
-        const m = raw.match(/(\d+)/);
-        if (m) {
-          const num = parseInt(m[1], 10);
+        const ym = raw.match(yearRe);
+        if (ym) {
+          const num = parseInt(ym[1], 10);
+          if (num > maxNum) maxNum = num;
+        } else if (/^\d{1,4}$/.test(raw)) {
+          const num = parseInt(raw, 10);
           if (num > maxNum) maxNum = num;
         }
       }
-      return String(maxNum + 1);
+      return `${year}-${String(maxNum + 1).padStart(3, '0')}`;
     }
 
     function ensureDraft(khata, { appendNode = false } = {}) {
@@ -440,13 +564,23 @@
       return draft;
     }
 
+    function getOpeningInfo(k) {
+      if (!k || !k.openingBalance) return { signed: 0n, abs: 0n, hasDec: false, date: '' };
+      const ob = parseAmount(k.openingBalance);
+      if (ob === null || ob === 0n) return { signed: 0n, abs: 0n, hasDec: false, date: k.openingDate || '' };
+      const abs = ob < 0n ? -ob : ob;
+      const signed = k.openingType === 'credit' ? -abs : abs;
+      return { signed, abs, hasDec: abs % 100n !== 0n, date: k.openingDate || '' };
+    }
+
     /**
      * Recalculates ledger totals, running balances, and input validations.
      * @param {object} khata
      */
     function recalculate(khata) {
       if (!khata) return;
-      let running = 0n;
+      const openInfo = getOpeningInfo(khata);
+      let running = openInfo.signed;
       let totDebit = 0n;
       let totCredit = 0n;
       let serial = 1;
@@ -457,9 +591,9 @@
       const minDate = (f && t) ? (f <= t ? f : t) : (f || t);
       const maxDate = (f && t) ? (f <= t ? t : f) : (f || t);
 
-      // If date filter is active, calculate brought-forward balance prior to minDate
-      let sabqaAmount = 0n;
-      let sabqaHasDec = false;
+      // Base opening balance (+ prior rows when date filter is active)
+      let sabqaAmount = openInfo.signed;
+      let sabqaHasDec = openInfo.hasDec;
       if (hasFilter) {
         for (const r of khata.rows) {
           if (hasData(r) && r.date && r.date < minDate) {
@@ -492,15 +626,24 @@
         const numD = parseAmount(dStr);
         const numC = parseAmount(cStr);
 
-        // Check if row falls in date filter
+        // Check if row falls in date filter, type filter, and entry search query
         const inFilter = !hasFilter || (hasData(r) && r.date && r.date >= minDate && r.date <= maxDate);
+        const matchesType = isDraft || entryTypeFilter === 'all'
+          || (entryTypeFilter === 'banam' && numD !== null && numD > 0n)
+          || (entryTypeFilter === 'jama' && numC !== null && numC > 0n);
+        const matchesSearch = isDraft || !entrySearchQuery
+          || (r.detail || '').toLowerCase().includes(entrySearchQuery)
+          || dStr.toLowerCase().includes(entrySearchQuery)
+          || cStr.toLowerCase().includes(entrySearchQuery)
+          || (r.date || '').includes(entrySearchQuery);
+        const isRowVisible = isDraft ? true : (inFilter && matchesType && matchesSearch);
 
         if (tr) {
           const els = tr._els;
-          tr.hidden = (hasFilter && !isDraft) ? !inFilter : false;
+          tr.hidden = !isRowVisible;
           tr.classList.toggle('khata-draft', isDraft);
           const sCell = els ? els.sCell : tr.querySelector('.td-serial');
-          if (sCell) sCell.textContent = isDraft ? '＋' : (inFilter ? formatCount(serial++) : '—');
+          if (sCell) sCell.textContent = isDraft ? '＋' : (isRowVisible ? formatCount(serial++) : '—');
 
           const banamInput = els ? els.banamInput : tr.querySelector('td:nth-child(4) input');
           const jamaInput = els ? els.jamaInput : tr.querySelector('td:nth-child(5) input');
@@ -580,11 +723,6 @@
               tr._baqayaDisplay = formattedAbs + ' ' + tagText;
             }
 
-            if (tr) {
-              const rBtn = tr._els ? tr._els.receiptBtn : tr.querySelector('.btn-khata-row-receipt');
-              if (rBtn) rBtn.hidden = !hasData(r);
-            }
-
             // Sync static print text for other cells
             const pvDate = els ? els.pvDate : tr.querySelector('.td-date .khata-print-val');
             const pvDetail = els ? els.pvDetail : tr.querySelector('.td-detail .khata-print-val');
@@ -596,8 +734,6 @@
             if (pvJama) pvJama.textContent = r.credit || '';
           }
         } else if (tr) {
-          const rBtn = tr._els ? tr._els.receiptBtn : tr.querySelector('.btn-khata-row-receipt');
-          if (rBtn) rBtn.hidden = true;
           const bCell = tr._els ? tr._els.bCell : tr.querySelector('.td-baqaya');
           if (bCell) {
             bCell.classList.remove('is-jama', 'is-banam');
@@ -644,6 +780,19 @@
         }
       }
 
+      // Update Credit Limit Alert Badge
+      const limitBadge = $('khata-credit-limit-badge');
+      if (limitBadge) {
+        const limitVal = parseAmount(khata.creditLimit || '');
+        if (limitVal !== null && limitVal > 0n && running > limitVal) {
+          limitBadge.hidden = false;
+          limitBadge.textContent = `⚠️ ادھار حد سے زائد (حد: ${formatAmount(limitVal)})`;
+        } else {
+          limitBadge.hidden = true;
+          limitBadge.textContent = '';
+        }
+      }
+
       // Update Table Footer
       const tfootBanam = $('khata-foot-banam');
       const tfootJama = $('khata-foot-jama');
@@ -679,28 +828,66 @@
       const sumBalEl = $('khata-print-sum-balance');
       const sumStatEl = $('khata-print-sum-status');
 
+      let openingSigned = hasFilter ? sabqaAmount : openInfo.signed;
+      let openingDateText = hasFilter && minDate
+        ? formatDisplayDate(minDate)
+        : (openInfo.date ? formatDisplayDate(openInfo.date) : '—');
+
       if (!hasFilter && khata) {
-        if (khata.openingBalance !== undefined && khata.openingBalance !== null && khata.openingBalance !== '') {
-          const ob = parseAmount(khata.openingBalance);
-          if (ob !== null) {
-            sabqaAmount = ob < 0n ? -ob : ob;
-            if (ob % 100n !== 0n) sabqaHasDec = true;
-          }
-        }
-        if (sabqaAmount === 0n && Array.isArray(khata.rows)) {
-          const firstRow = khata.rows.find(r => r && hasData(r) && r.detail && (/سابقہ|opening/i.test(r.detail)));
+        if (openingSigned === 0n && Array.isArray(khata.rows)) {
+          const firstRow = khata.rows.find(r => r && hasData(r) && r.detail && (/سابقہ|ابتدائی|opening/i.test(r.detail)));
           if (firstRow) {
+            if (firstRow.date) openingDateText = formatDisplayDate(firstRow.date);
             const nd = parseAmount(firstRow.debit);
             const nc = parseAmount(firstRow.credit);
             if (nd !== null && nd > 0n) {
+              openingSigned = nd;
               sabqaAmount = nd;
               if (nd % 100n !== 0n) sabqaHasDec = true;
             } else if (nc !== null && nc > 0n) {
+              openingSigned = -nc;
               sabqaAmount = nc;
               if (nc % 100n !== 0n) sabqaHasDec = true;
             }
           }
         }
+      }
+
+      // Update non-editable Opening Balance first row in Khata table
+      const openDateEl = $('khata-opening-date');
+      const openBalEl = $('khata-opening-baqaya');
+      if (openDateEl) openDateEl.textContent = openingDateText;
+      if (openBalEl) {
+        const openAbs = openingSigned < 0n ? -openingSigned : openingSigned;
+        const openFmt = formatAmount(openAbs, { withDecimals: sabqaHasDec || hasDecimals });
+        const openIsBanam = openingSigned > 0n;
+        const openIsJama = openingSigned < 0n;
+        const openTagText = openIsBanam ? 'بنام (لینا ہے)' : openIsJama ? 'جمع (دینا ہے)' : 'برابر ✓';
+        const openSideText = openIsBanam ? 'بنام' : openIsJama ? 'جمع' : 'برابر';
+
+        openBalEl.classList.toggle('is-banam', openIsBanam);
+        openBalEl.classList.toggle('is-jama', openIsJama);
+        openBalEl.replaceChildren();
+
+        const numSpan = document.createElement('span');
+        numSpan.className = 'khata-screen-bal eng-num';
+        numSpan.textContent = openFmt;
+
+        const tagSpan = document.createElement('span');
+        tagSpan.className = 'bal-tag khata-screen-bal-tag';
+        tagSpan.textContent = openTagText;
+
+        const printBal = document.createElement('span');
+        printBal.className = 'khata-print-val khata-print-bal';
+        const amtSpan = document.createElement('span');
+        amtSpan.className = 'khata-bal-amount eng-num';
+        amtSpan.textContent = openFmt;
+        const sideSpan = document.createElement('span');
+        sideSpan.className = 'khata-bal-side';
+        sideSpan.textContent = openSideText;
+        printBal.append(amtSpan, sideSpan);
+
+        openBalEl.append(numSpan, tagSpan, printBal);
       }
 
       if (sumSabqaEl) {
@@ -773,37 +960,81 @@
       const printDetail = document.createElement('span');
       printDetail.className = 'khata-print-val khata-print-detail';
       printDetail.textContent = inDetail.value;
+      inDetail.onfocus = () => {
+        if (!inDetail.readOnly) lastFocusedDetailInput = inDetail;
+      };
       inDetail.oninput = () => {
+        if (inDetail.readOnly) return;
         const formattedVal = formatAllah(inDetail.value);
         if (formattedVal !== inDetail.value) inDetail.value = formattedVal;
         printDetail.textContent = inDetail.value;
         const wasDraft = !hasData(r);
         r.detail = inDetail.value;
         const nowDraft = !hasData(r);
+        if (wasDraft && !nowDraft) {
+          editingKhataRowIds.add(r.id);
+          syncKhataRowLock(tr, r);
+          ensureDraft(khata, { appendNode: true });
+        }
         if (wasDraft !== nowDraft || /سابقہ|opening/i.test(r.detail)) {
           recalculate(khata);
-          if (wasDraft && !nowDraft) {
-            btnReceipt.hidden = false;
-            ensureDraft(khata, { appendNode: true });
-          }
         }
         save();
       };
       inDetail.onblur = () => {
         save(true);
       };
+      const finishAndJumpNext = () => {
+        if (inBanam.value.trim()) {
+          const val = parseAmount(inBanam.value.trim());
+          if (val !== null) {
+            inBanam.value = formatAmount(val);
+            r.debit = inBanam.value;
+            printBanam.textContent = r.debit;
+          }
+        }
+        if (inJama.value.trim()) {
+          const val = parseAmount(inJama.value.trim());
+          if (val !== null) {
+            inJama.value = formatAmount(val);
+            r.credit = inJama.value;
+            printJama.textContent = r.credit;
+          }
+        }
+        if (hasData(r)) {
+          editingKhataRowIds.delete(r.id);
+          syncKhataRowLock(tr, r);
+          recalculate(khata);
+          save(true);
+        }
+        const next = ensureDraft(khata, { appendNode: true });
+        if (next) {
+          const nextNode = rowNodes.get(next.id);
+          if (nextNode) {
+            nextNode.scrollIntoView({ block: 'nearest' });
+            const nextDetail = nextNode._els?.detailInput || nextNode.querySelector('textarea');
+            nextDetail?.focus();
+          }
+        }
+      };
+
+      inDate.onkeydown = e => {
+        if (e.key === 'Enter' && !inDate.disabled) {
+          e.preventDefault();
+          inDetail.focus();
+        }
+      };
+
       inDetail.onkeydown = e => {
+        if (e.isComposing || inDetail.readOnly) return;
         if (e.key === 'Enter' && !e.shiftKey) {
           e.preventDefault();
-          const isComplete = Boolean(r.detail.trim() && (parseAmount(r.debit) !== null || parseAmount(r.credit) !== null));
-          if (isComplete) {
-            const next = ensureDraft(khata, { appendNode: true });
-            if (next) {
-              const nextNode = rowNodes.get(next.id);
-              nextNode?.querySelector('textarea')?.focus();
-            }
+          const hasAmt = Boolean((r.debit && r.debit.trim()) || (r.credit && r.credit.trim()));
+          if (hasAmt && r.detail.trim()) {
+            finishAndJumpNext();
           } else {
-            inDetail.blur();
+            inBanam.focus();
+            inBanam.select?.();
           }
         }
       };
@@ -823,6 +1054,7 @@
       printBanam.className = 'khata-print-val eng-num';
       printBanam.textContent = r.debit || '';
       inBanam.oninput = () => {
+        if (inBanam.readOnly) return;
         inBanam.value = digits(inBanam.value);
         const wasDraft = !hasData(r);
         r.debit = inBanam.value;
@@ -832,11 +1064,12 @@
           inJama.value = '';
           printJama.textContent = '';
         }
-        recalculate(khata);
         if (wasDraft && hasData(r)) {
-          btnReceipt.hidden = false;
+          editingKhataRowIds.add(r.id);
+          syncKhataRowLock(tr, r);
           ensureDraft(khata, { appendNode: true });
         }
+        recalculate(khata);
         save();
       };
       inBanam.onblur = () => {
@@ -870,6 +1103,18 @@
           save(true);
         }
       };
+      inBanam.onkeydown = e => {
+        if (e.isComposing || inBanam.readOnly) return;
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          if (inBanam.value.trim()) {
+            finishAndJumpNext();
+          } else {
+            inJama.focus();
+            inJama.select?.();
+          }
+        }
+      };
       tdBanam.append(inBanam, printBanam);
       tr.append(tdBanam);
 
@@ -886,6 +1131,7 @@
       printJama.className = 'khata-print-val eng-num';
       printJama.textContent = r.credit || '';
       inJama.oninput = () => {
+        if (inJama.readOnly) return;
         inJama.value = digits(inJama.value);
         const wasDraft = !hasData(r);
         r.credit = inJama.value;
@@ -895,11 +1141,12 @@
           inBanam.value = '';
           printBanam.textContent = '';
         }
-        recalculate(khata);
         if (wasDraft && hasData(r)) {
-          btnReceipt.hidden = false;
+          editingKhataRowIds.add(r.id);
+          syncKhataRowLock(tr, r);
           ensureDraft(khata, { appendNode: true });
         }
+        recalculate(khata);
         save();
       };
       inJama.onblur = () => {
@@ -934,17 +1181,10 @@
         }
       };
       inJama.onkeydown = e => {
-        if (e.key === 'Tab' && !e.shiftKey) {
+        if (e.isComposing || inJama.readOnly) return;
+        if (e.key === 'Enter' || (e.key === 'Tab' && !e.shiftKey)) {
           e.preventDefault();
-          inJama.blur();
-          const next = ensureDraft(khata, { appendNode: true });
-          if (next) {
-            const nextNode = rowNodes.get(next.id);
-            if (nextNode) {
-              nextNode.scrollIntoView({ block: 'nearest' });
-              nextNode.querySelector('textarea')?.focus();
-            }
-          }
+          finishAndJumpNext();
         }
       };
       tdJama.append(inJama, printJama);
@@ -955,30 +1195,45 @@
       tdBaqaya.className = 'td-baqaya';
       tr.append(tdBaqaya);
 
-      // 7. Actions (Receipt Voucher & Delete)
+      // 7. Actions (Edit/Save Lock, Receipt Voucher & Delete)
       const tdDelete = document.createElement('td');
       tdDelete.className = 'td-delete no-print';
 
-      const btnReceipt = document.createElement('button');
-      btnReceipt.type = 'button';
-      btnReceipt.className = 'btn-khata-row-receipt no-print';
-      btnReceipt.innerHTML = '<span aria-hidden="true">🧾</span> رسید';
-      btnReceipt.title = 'اس انٹری کی کیش رسید / واؤچر پرنٹ و WhatsApp پر بھیجیں';
-      btnReceipt.setAttribute('aria-label', 'اس انٹری کی رسید');
-      btnReceipt.hidden = !hasData(r);
-      btnReceipt.onclick = e => {
+      const btnEdit = document.createElement('button');
+      btnEdit.type = 'button';
+      btnEdit.className = 'btn-khata-row-edit no-print';
+      btnEdit.hidden = !hasData(r);
+      btnEdit.onclick = e => {
         e.stopPropagation();
-        if (typeof window.openKhataReceipt === 'function') {
-          const rowIdx = khata.rows.indexOf(r);
-          window.openKhataReceipt(r, khata, rowIdx >= 0 ? rowIdx + 1 : 1, tr._baqayaDisplay || '—');
+        if (!hasData(r)) return;
+        if (editingKhataRowIds.has(r.id)) {
+          editingKhataRowIds.delete(r.id);
+          if (inBanam.value.trim() && parseAmount(inBanam.value) !== null) {
+            inBanam.value = formatAmount(parseAmount(inBanam.value));
+            r.debit = inBanam.value;
+            printBanam.textContent = r.debit;
+          }
+          if (inJama.value.trim() && parseAmount(inJama.value) !== null) {
+            inJama.value = formatAmount(parseAmount(inJama.value));
+            r.credit = inJama.value;
+            printJama.textContent = r.credit;
+          }
+          syncKhataRowLock(tr, r);
+          recalculate(khata);
+          save(true);
+        } else {
+          editingKhataRowIds.add(r.id);
+          syncKhataRowLock(tr, r);
+          inDetail.focus();
         }
       };
 
       const btnDel = document.createElement('button');
       btnDel.type = 'button';
       btnDel.className = 'btn-delete-row no-print';
-      btnDel.textContent = '×';
+      btnDel.append(makeKhataIconSvg('delete'));
       btnDel.title = 'سطر حذف کریں';
+      btnDel.setAttribute('aria-label', 'سطر حذف کریں');
       btnDel.onclick = async () => {
         if (hasData(r)) {
           const ok = typeof window.ui_confirm === 'function'
@@ -986,6 +1241,7 @@
             : (typeof confirm === 'function' ? confirm('کیا آپ واقعی یہ انٹری حذف کرنا چاہتے ہیں؟') : true);
           if (!ok) return;
         }
+        editingKhataRowIds.delete(r.id);
         khata.rows = khata.rows.filter(x => x.id !== r.id);
         rowNodes.delete(r.id);
         tr.remove();
@@ -993,21 +1249,28 @@
         recalculate(khata);
         save(true);
       };
-      tdDelete.append(btnReceipt, btnDel);
+      const actWrap = document.createElement('div');
+      actWrap.className = 'khata-row-actions';
+      actWrap.append(btnEdit, btnDel);
+      tdDelete.append(actWrap);
       tr.append(tdDelete);
 
       tr._els = {
         sCell: tdSerial,
+        dateInput: inDate,
+        detailInput: inDetail,
         banamInput: inBanam,
         jamaInput: inJama,
         bCell: tdBaqaya,
-        receiptBtn: btnReceipt,
+        editBtn: btnEdit,
+        delBtn: btnDel,
         pvDate: printDate,
         pvDetail: printDetail,
         pvBanam: printBanam,
         pvJama: printJama
       };
 
+      syncKhataRowLock(tr, r);
       (container || $('khata-rows')).append(tr);
     }
 
@@ -1045,6 +1308,14 @@
       $('khata-th-currency-label-2').textContent = 'جمع';
 
       // Render Rows
+      editingKhataRowIds.clear();
+      entryTypeFilter = 'all';
+      entrySearchQuery = '';
+      lastFocusedDetailInput = null;
+      const esInput = $('khata-entry-search');
+      if (esInput) esInput.value = '';
+      document.querySelectorAll('.khata-type-pill').forEach(b => b.classList.toggle('active', b.dataset.entryType === 'all'));
+
       ensureDraft(khata);
       rowNodes.clear();
       $('khata-rows').replaceChildren();
@@ -1075,6 +1346,8 @@
       if (addressInput) addressInput.value = '';
       if (balanceInput) balanceInput.value = '';
       if (balanceType) balanceType.value = 'debit';
+      const limitInput = $('new-khata-credit-limit');
+      if (limitInput) limitInput.value = '';
 
       const d = $('new-khata-dialog');
       if (d && !d.open) d.showModal();
@@ -1093,6 +1366,8 @@
       $('edit-khata-name').value = khata.name;
       $('edit-khata-mobile').value = khata.mobile || '';
       $('edit-khata-address').value = khata.address || '';
+      const editLimit = $('edit-khata-credit-limit');
+      if (editLimit) editLimit.value = khata.creditLimit || '';
 
       const d = $('edit-khata-dialog');
       if (d && !d.open) d.showModal();
@@ -1104,12 +1379,13 @@
       const len = rows.length;
       const last = len ? rows[len - 1] : null;
       const prev = len > 1 ? rows[len - 2] : null;
-      const sig = `${len}|${last?.id || ''}|${last?.debit || ''}|${last?.credit || ''}|${last?.date || ''}|${prev?.id || ''}|${prev?.debit || ''}|${prev?.credit || ''}`;
+      const openInfo = getOpeningInfo(k);
+      const sig = `${len}|${k.openingBalance || ''}|${k.openingType || ''}|${last?.id || ''}|${last?.debit || ''}|${last?.credit || ''}|${last?.date || ''}|${prev?.id || ''}|${prev?.debit || ''}|${prev?.credit || ''}`;
       const cached = khataEvalCache.get(k);
       if (cached && cached.sig === sig && cached.rowsRef === rows) return cached.val;
-      let running = 0n;
-      let hasDec = false;
-      let lastDate = '';
+      let running = openInfo.signed;
+      let hasDec = openInfo.hasDec;
+      let lastDate = openInfo.date || '';
       for (let i = 0; i < len; i++) {
         const r = rows[i];
         if (hasData(r)) {
@@ -1458,6 +1734,20 @@
                   ? `⏰ ${formatCount(item.daysOld)} دن پرانا`
                   : `⏳ ${formatCount(item.daysOld)} دن`;
             nameWrap.append(ageBadge);
+          } else if (item.lastDate) {
+            const lastBadge = document.createElement('span');
+            lastBadge.className = 'khata-last-activity-badge';
+            lastBadge.title = `آخری لین دین: ${formatDisplayDate(item.lastDate)}`;
+            lastBadge.textContent = item.daysOld === 0 ? 'آج' : `${formatCount(item.daysOld)} دن پہلے`;
+            nameWrap.append(lastBadge);
+          }
+          const kLimit = parseAmount(k.creditLimit || '');
+          if (kLimit !== null && kLimit > 0n && running > kLimit) {
+            const limBadge = document.createElement('span');
+            limBadge.className = 'khata-dir-limit-badge';
+            limBadge.title = `ادھار کی مقررہ حد: ${formatAmount(kLimit)}`;
+            limBadge.textContent = '🛡️ حد سے زائد';
+            nameWrap.append(limBadge);
           }
           tdName.append(nameWrap);
 
@@ -1485,15 +1775,33 @@
           const tdAction = document.createElement('td');
           tdAction.className = 'dir-td-action';
           tdAction.style.textAlign = 'center';
+          const actBtns = document.createElement('div');
+          actBtns.className = 'dir-action-btns';
+          if (running > 0n) {
+            const btnWa = document.createElement('button');
+            btnWa.type = 'button';
+            btnWa.className = 'btn-dir-wa no-print';
+            btnWa.textContent = '💬';
+            btnWa.title = 'WhatsApp بقایا یاددہانی بھیجیں';
+            btnWa.setAttribute('aria-label', 'WhatsApp بقایا یاددہانی');
+            btnWa.onclick = e => {
+              e.stopPropagation();
+              sendWhatsAppReminder(k, item);
+            };
+            actBtns.append(btnWa);
+          }
           const btnOpen = document.createElement('button');
           btnOpen.type = 'button';
-          btnOpen.className = 'btn-open-khata';
-          btnOpen.innerHTML = '<span>کھاتہ کھولیں</span> <span aria-hidden="true">➔</span>';
+          btnOpen.className = 'btn-open-khata btn-open-khata-icon';
+          btnOpen.title = 'کھاتہ کھولیں';
+          btnOpen.setAttribute('aria-label', `${k.name} کا کھاتہ کھولیں`);
+          btnOpen.innerHTML = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>';
           btnOpen.onclick = e => {
             e.stopPropagation();
             showLedgerView(k.id);
           };
-          tdAction.append(btnOpen);
+          actBtns.append(btnOpen);
+          tdAction.append(actBtns);
 
           tr.append(tdIdx, tdCode, tdName, tdMobile, tdBal, tdAction);
           fragment.append(tr);
@@ -1714,10 +2022,11 @@
       const minDate = (f && t) ? (f <= t ? f : t) : (f || t);
       const maxDate = (f && t) ? (f <= t ? t : f) : (f || t);
 
-      let bal = 0n;
+      const openInfo = getOpeningInfo(khata);
+      let bal = openInfo.signed;
       let totD = 0n;
       let totC = 0n;
-      let sabqaAmount = 0n;
+      let sabqaAmount = openInfo.signed;
 
       if (hasFilter) {
         for (const r of khata.rows) {
@@ -1744,15 +2053,15 @@
 
       const dataRows = [];
 
-      if (hasFilter && sabqaAmount !== 0n) {
+      if (sabqaAmount !== 0n) {
         const absSabqa = sabqaAmount < 0n ? -sabqaAmount : sabqaAmount;
         const sabqaSide = sabqaAmount > 0n ? 'بنام' : 'جمع';
         dataRows.push([
           '—',
-          minDate,
-          'سابقہ بقایا (Brought Forward)',
-          sabqaAmount > 0n ? { number: minorToDecimalString(sabqaAmount) } : '',
-          sabqaAmount < 0n ? { number: minorToDecimalString(-sabqaAmount) } : '',
+          hasFilter ? minDate : (openInfo.date || '—'),
+          hasFilter ? 'سابقہ بقایا (Brought Forward)' : 'ابتدائی بیلنس',
+          '',
+          '',
           `${formatAmount(absSabqa, { withDecimals: hasDec })} ${sabqaSide}`
         ]);
       }
@@ -1811,7 +2120,9 @@
       let hasAnyDec = false;
 
       list.forEach(k => {
-        let running = 0n;
+        const openInfo = getOpeningInfo(k);
+        let running = openInfo.signed;
+        if (openInfo.hasDec) hasAnyDec = true;
         for (const r of k.rows) {
           if (hasData(r)) {
             const nd = parseAmount(r.debit) || 0n;
@@ -1969,8 +2280,9 @@
       const todayStr = getToday();
 
       const evaluated = list.map(k => {
-        let running = 0n;
-        let lastDate = '';
+        const openInfo = getOpeningInfo(k);
+        let running = openInfo.signed;
+        let lastDate = openInfo.date || '';
         for (const r of k.rows) {
           if (hasData(r)) {
             const nd = parseAmount(r.debit) || 0n;
@@ -2177,7 +2489,7 @@
     });
 
     // English Number Sanitizers on typing/pasting
-    ['new-khata-mobile', 'edit-khata-mobile', 'new-khata-opening-balance'].forEach(id => {
+    ['new-khata-mobile', 'edit-khata-mobile', 'new-khata-opening-balance', 'new-khata-credit-limit', 'edit-khata-credit-limit'].forEach(id => {
       const el = $(id);
       if (el) {
         el.addEventListener('input', () => {
@@ -2198,6 +2510,60 @@
     $('btn-khata-edit')?.addEventListener('click', openEditKhataModal);
     $('btn-khata-print')?.addEventListener('click', printKhata);
     $('btn-khata-excel')?.addEventListener('click', exportKhataExcel);
+    $('btn-khata-whatsapp')?.addEventListener('click', () => {
+      const k = getActiveKhata();
+      if (k) sendWhatsAppReminder(k);
+    });
+    $('khata-font-smaller')?.addEventListener('click', () => {
+      khataFontSize = Math.max(10, khataFontSize - 1);
+      try { localStorage.setItem('hisaab-khata-font', String(khataFontSize)); } catch {}
+      applyKhataFont();
+    });
+    $('khata-font-larger')?.addEventListener('click', () => {
+      khataFontSize = Math.min(22, khataFontSize + 1);
+      try { localStorage.setItem('hisaab-khata-font', String(khataFontSize)); } catch {}
+      applyKhataFont();
+    });
+    applyKhataFont();
+
+    // In-Khata Entry Search, Type Filter & Quick Tag Chips
+    let entrySearchTimer = null;
+    $('khata-entry-search')?.addEventListener('input', e => {
+      entrySearchQuery = digits((e.target.value || '').toLowerCase().trim());
+      if (entrySearchTimer) clearTimeout(entrySearchTimer);
+      entrySearchTimer = setTimeout(() => {
+        const k = getActiveKhata();
+        if (k) recalculate(k);
+      }, 90);
+    });
+    document.querySelectorAll('.khata-type-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        entryTypeFilter = btn.dataset.entryType || 'all';
+        document.querySelectorAll('.khata-type-pill').forEach(b => b.classList.toggle('active', b === btn));
+        const k = getActiveKhata();
+        if (k) recalculate(k);
+      });
+    });
+    document.querySelectorAll('.khata-quick-tag').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const tag = btn.dataset.tag || '';
+        const khata = getActiveKhata();
+        if (!tag || !khata) return;
+        let target = (lastFocusedDetailInput && document.body.contains(lastFocusedDetailInput) && !lastFocusedDetailInput.readOnly)
+          ? lastFocusedDetailInput
+          : null;
+        if (!target) {
+          const draft = ensureDraft(khata, { appendNode: true });
+          const draftNode = draft ? rowNodes.get(draft.id) : null;
+          target = draftNode?._els?.detailInput || draftNode?.querySelector('textarea') || null;
+        }
+        if (!target || target.readOnly) return;
+        const cur = target.value.trim();
+        target.value = cur ? `${cur} (${tag})` : `${tag} — `;
+        target.focus();
+        target.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    });
 
     // Customer Directory Action Buttons
     $('btn-khata-dir-print')?.addEventListener('click', () => printDirectoryReport());
@@ -2427,7 +2793,7 @@
       $('temp-entry-name')?.focus();
     }
 
-    function quickSettleTempEntry(entryId) {
+    async function quickSettleTempEntry(entryId) {
       const list = getTempLedger();
       const entry = list.find(e => e.id === entryId);
       if (!entry) return;
@@ -2435,7 +2801,9 @@
       if (sum.remaining <= 0n) return;
       const remStr = minorToDecimalString(sum.remaining);
       const label = entry.type === 'receivable' ? 'وصول' : 'ادا';
-      if (!window.confirm(`کیا "${entry.name}" کی پوری باقی رقم (${formatAmount(sum.remaining, { withDecimals: sum.hasDec })}) ${label} ہو چکی ہے؟`)) return;
+      const msg = `کیا "${entry.name}" کی پوری باقی رقم (${formatAmount(sum.remaining, { withDecimals: sum.hasDec })}) ${label} ہو چکی ہے؟`;
+      const ok = typeof window.ui_confirm === 'function' ? await window.ui_confirm(msg) : window.confirm(msg);
+      if (!ok) return;
       if (!Array.isArray(entry.payments)) entry.payments = [];
       entry.payments.push({
         id: uuid(),
@@ -2447,11 +2815,13 @@
       renderTempLedger();
     }
 
-    function deleteTempEntry(entryId) {
+    async function deleteTempEntry(entryId) {
       const list = getTempLedger();
       const idx = list.findIndex(e => e.id === entryId);
       if (idx === -1) return;
-      if (!window.confirm(`کیا آپ واقعی "${list[idx].name}" کا یہ عارضی اندراج حذف کرنا چاہتے ہیں؟`)) return;
+      const msg = `کیا آپ واقعی "${list[idx].name}" کا یہ عارضی اندراج حذف کرنا چاہتے ہیں؟`;
+      const ok = typeof window.ui_confirm === 'function' ? await window.ui_confirm(msg) : window.confirm(msg);
+      if (!ok) return;
       list.splice(idx, 1);
       save();
       renderTempLedger();
@@ -2807,19 +3177,7 @@
       renderDirectory();
     });
 
-    // Directory Overview Stat Card Clickable Filters
-    ['stat-card-khata-all', 'stat-card-khata-receivables', 'stat-card-khata-payables'].forEach(id => {
-      const el = $(id);
-      if (!el) return;
-      const targetFilter = id === 'stat-card-khata-receivables' ? 'receivables' : id === 'stat-card-khata-payables' ? 'payables' : 'all';
-      el.addEventListener('click', () => setDirectoryFilter(targetFilter));
-      el.addEventListener('keydown', e => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          setDirectoryFilter(targetFilter);
-        }
-      });
-    });
+    // Directory Overview Stat Cards are display-only (non-clickable)
 
     // Customer Ledger Date Filter Events
     const filterFromInput = $('khata-filter-from');
@@ -2856,10 +3214,12 @@
       setDateFilter('', '');
     });
 
-    $('btn-khata-delete')?.addEventListener('click', () => {
+    $('btn-khata-delete')?.addEventListener('click', async () => {
       const khata = getActiveKhata();
       if (!khata) return;
-      if (!confirm(`کیا آپ واقعی کھاتہ "${khata.name} (${khata.code})" حذف کرنا چاہتے ہیں؟\n\nاس کے تمام اندراجات مستقل طور پر مٹ جائیں گے۔`)) return;
+      const msg = `کیا آپ واقعی کھاتہ "${khata.name} (${khata.code})" حذف کرنا چاہتے ہیں؟\n\nاس کے تمام اندراجات مستقل طور پر مٹ جائیں گے۔`;
+      const ok = typeof window.ui_confirm === 'function' ? await window.ui_confirm(msg) : confirm(msg);
+      if (!ok) return;
 
       const list = getKhatas();
       const idx = list.findIndex(k => k.id === khata.id);
@@ -2879,6 +3239,8 @@
       const currency = 'pkr';
       const openBal = parseAmount($('new-khata-opening-balance')?.value || '');
       const openType = $('new-khata-opening-type')?.value;
+      const rawCreditLimit = digits($('new-khata-credit-limit')?.value || '').trim();
+      const parsedLimit = rawCreditLimit ? parseAmount(rawCreditLimit) : null;
 
       if (!name) {
         alert('براہ کرم گاہک کا نام درج کریں۔');
@@ -2888,23 +3250,16 @@
         alert('افتتاحی بقایا درست رقم میں درج کریں۔');
         return;
       }
+      if (rawCreditLimit && parsedLimit === null) {
+        alert('ادھار کی حد (Credit Limit) درست رقم میں درج کریں۔');
+        return;
+      }
 
       const list = getKhatas();
       if (list.some(k => k.code.trim().toUpperCase() === code.toUpperCase())) {
         alert('یہ کھاتہ کوڈ پہلے سے موجود ہے۔ براہ کرم دوسرا کوڈ استعمال کریں۔');
         return;
       }
-      const rows = [];
-      if (openBal !== null && openBal > 0n) {
-        rows.push({
-          id: uuid(),
-          date: getToday(),
-          detail: 'سابقہ بقایا (Opening Balance)',
-          debit: openType === 'debit' ? formatAmount(openBal) : '',
-          credit: openType === 'credit' ? formatAmount(openBal) : ''
-        });
-      }
-
       const newKhata = {
         id: uuid(),
         code,
@@ -2912,7 +3267,13 @@
         mobile,
         address,
         currency,
-        rows
+        ...(openBal !== null && openBal > 0n ? {
+          openingBalance: formatAmount(openBal),
+          openingType: openType === 'credit' ? 'credit' : 'debit',
+          openingDate: getToday()
+        } : {}),
+        ...(parsedLimit !== null && parsedLimit > 0n ? { creditLimit: formatAmount(parsedLimit) } : {}),
+        rows: []
       };
 
       list.push(newKhata);
@@ -2931,9 +3292,15 @@
       const name = ($('edit-khata-name')?.value || '').trim();
       const mobile = digits($('edit-khata-mobile')?.value || '').trim();
       const address = ($('edit-khata-address')?.value || '').trim();
+      const rawCreditLimit = digits($('edit-khata-credit-limit')?.value || '').trim();
+      const parsedLimit = rawCreditLimit ? parseAmount(rawCreditLimit) : null;
 
       if (!name) {
         alert('براہ کرم گاہک کا نام درج کریں۔');
+        return;
+      }
+      if (rawCreditLimit && parsedLimit === null) {
+        alert('ادھار کی حد (Credit Limit) درست رقم میں درج کریں۔');
         return;
       }
 
@@ -2947,6 +3314,11 @@
       khata.name = name;
       khata.mobile = mobile;
       khata.address = address;
+      if (parsedLimit !== null && parsedLimit > 0n) {
+        khata.creditLimit = formatAmount(parsedLimit);
+      } else {
+        delete khata.creditLimit;
+      }
 
       save();
       $('edit-khata-dialog')?.close();

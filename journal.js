@@ -146,6 +146,50 @@
       $('journal-undo').hidden=!undo;
       return valid&&count!==null;
     }
+    function makeJournalIconSvg(type) {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('width', '16');
+      svg.setAttribute('height', '16');
+      svg.setAttribute('fill', 'none');
+      svg.setAttribute('stroke', 'currentColor');
+      svg.setAttribute('stroke-width', type === 'save' ? '2.4' : '1.85');
+      svg.setAttribute('stroke-linecap', 'round');
+      svg.setAttribute('stroke-linejoin', 'round');
+      svg.setAttribute('aria-hidden', 'true');
+      const paths = type === 'edit'
+        ? ['M16.862 3.487a2.1 2.1 0 0 1 2.97 2.97L8.25 18.04 4 19.25l1.21-4.25L16.862 3.487z']
+        : type === 'save'
+          ? ['M5 13l4 4L19 7']
+          : ['M3 6h18', 'M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2', 'M6 6l1 14a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-14', 'M10 11v6', 'M14 11v6'];
+      for (const d of paths) {
+        const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        p.setAttribute('d', d);
+        svg.append(p);
+      }
+      return svg;
+    }
+    const editingJournalIds = new Set();
+    function syncJournalRowLock(tr, r) {
+      const populated = hasData(r);
+      const isEditing = !populated || editingJournalIds.has(r.id);
+      tr.classList.toggle('is-row-locked', !isEditing);
+      tr.classList.toggle('is-row-editing', populated && isEditing);
+      if (tr._inputs) {
+        for (const inp of Object.values(tr._inputs)) {
+          inp.readOnly = !isEditing;
+        }
+      }
+      if (tr._editBtn) {
+        tr._editBtn.hidden = !populated;
+        tr._editBtn.replaceChildren(makeJournalIconSvg(isEditing ? 'save' : 'edit'));
+        tr._editBtn.classList.toggle('is-editing', isEditing);
+        tr._editBtn.title = isEditing ? 'تبدیلیاں محفوظ کر کے قطار لاک کریں' : 'اس قطار میں ترمیم کریں';
+      }
+      if (tr._delBtn) {
+        tr._delBtn.hidden = !populated;
+      }
+    }
     function addNode(r, container = null){
       const tr=document.createElement('tr');tr.dataset.journalId=r.id;nodes.set(r.id,tr);
       const sTd=document.createElement('td');sTd.className='journal-serial number';tr.append(sTd);
@@ -154,11 +198,13 @@
         const td=document.createElement('td');const input=document.createElement(key==='detail'?'textarea':'input');input.dataset.journal=key;input.value=r[key];input.setAttribute('aria-label',key==='detail'?'تفصیل':key==='debit'?'بنام':'جمع');input.autocomplete='off';
         tr._inputs[key]=input;
         if(key==='detail'){input.rows=1;input.maxLength=2000;input.placeholder='تفصیل لکھیں…';}else{input.inputMode='numeric';input.className='journal-money';input.maxLength=30;input.placeholder='0';}
-        input.addEventListener('input',e=>{if(e.isComposing)return;const wasPopulated=hasData(r);if(key!=='detail')input.value=digits(input.value);else{const v=formatAllah(input.value);if(v!==input.value){const pos=input.selectionStart,diff=v.length-input.value.length;input.value=v;if(pos!==null){const np=Math.max(0,pos+diff);input.setSelectionRange(np,np);}}}r[key]=input.value;const draft=ensureDraft();if(!nodes.has(draft.id))addNode(draft);if(key!=='detail'||wasPopulated!==hasData(r))recalculate();save();});
+        input.addEventListener('input',e=>{if(e.isComposing||input.readOnly)return;const wasPopulated=hasData(r);if(key!=='detail')input.value=digits(input.value);else{const v=formatAllah(input.value);if(v!==input.value){const pos=input.selectionStart,diff=v.length-input.value.length;input.value=v;if(pos!==null){const np=Math.max(0,pos+diff);input.setSelectionRange(np,np);}}}r[key]=input.value;if(!wasPopulated&&hasData(r)){editingJournalIds.add(r.id);syncJournalRowLock(tr,r);}const draft=ensureDraft();if(!nodes.has(draft.id))addNode(draft);if(key!=='detail'||wasPopulated!==hasData(r))recalculate();save();});
         input.addEventListener('paste', e => {
+          if (input.readOnly) { e.preventDefault(); return; }
           const pasteData = (e.clipboardData || window.clipboardData)?.getData('text');
           if (pasteData === undefined || pasteData === null) return;
           e.preventDefault();
+          const wasPopulated = hasData(r);
           let cleaned = pasteData.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
           if (key === 'detail') {
             cleaned = formatAllah(cleaned.trim().replace(/\n+/g, ' '));
@@ -171,39 +217,121 @@
           const nextPos = start + cleaned.length;
           if (typeof input.setSelectionRange === 'function') input.setSelectionRange(nextPos, nextPos);
           r[key] = input.value;
+          if (!wasPopulated && hasData(r)) { editingJournalIds.add(r.id); syncJournalRowLock(tr, r); }
           const draft = ensureDraft();
           if (!nodes.has(draft.id)) addNode(draft);
           recalculate();
           save();
         });
         input.addEventListener('compositionend',()=>input.dispatchEvent(new Event('input')));
-        input.addEventListener('blur',()=>{if(key!=='detail'&&input.value.trim()&&amount(input.value)!==null){input.value=format(amount(input.value));r[key]=input.value;}save(true);});
-        input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();input.blur();}if(e.key==='Tab'&&!e.shiftKey&&key==='credit'){e.preventDefault();input.blur();const rows=data().rows.filter(x=>x.date===data().date),next=rows[rows.indexOf(r)+1]||ensureDraft();if(!nodes.has(next.id))addNode(next);nodes.get(next.id).querySelector('textarea').focus();}});
-        td.append(input);
-        if(key==='detail'){
-          td.className='journal-description';
-          const remove=document.createElement('button');
-          remove.className='journal-delete no-print';
-          remove.type='button';
-          remove.textContent='×';
-          remove.setAttribute('aria-label','روزنامچہ انٹری حذف کریں');
-          remove.onclick=async()=>{
-            if(hasData(r)){
-              const ok=typeof window.ui_confirm==='function'?await window.ui_confirm('کیا آپ واقعی روزنامچہ کی یہ انٹری حذف کرنا چاہتے ہیں؟'):(typeof confirm==='function'?confirm('کیا آپ واقعی روزنامچہ کی یہ انٹری حذف کرنا چاہتے ہیں؟'):true);
-              if(!ok)return;
-              undo={row:structuredClone(r),index:data().rows.indexOf(r)};
+        input.addEventListener('blur',()=>{if(input.readOnly)return;if(key!=='detail'&&input.value.trim()&&amount(input.value)!==null){input.value=format(amount(input.value));r[key]=input.value;}save(true);});
+        input.addEventListener('keydown', e => {
+          if (e.isComposing || input.readOnly) return;
+          const finishAndJumpNext = () => {
+            if (key !== 'detail' && input.value.trim() && amount(input.value) !== null) {
+              input.value = format(amount(input.value));
+              r[key] = input.value;
             }
-            data().rows=data().rows.filter(x=>x.id!==r.id);
-            refresh();
-            save(true);
+            if (hasData(r)) {
+              editingJournalIds.delete(r.id);
+              syncJournalRowLock(tr, r);
+              recalculate();
+              save(true);
+            }
+            const next = ensureDraft();
+            if (!nodes.has(next.id)) addNode(next);
+            const nextTr = nodes.get(next.id);
+            const nextDetail = nextTr?._inputs?.detail || nextTr?.querySelector('textarea');
+            if (nextDetail) {
+              nextTr.scrollIntoView({ block: 'nearest' });
+              nextDetail.focus();
+            }
           };
-          td.append(remove);
-        }
+          if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            if (key === 'detail') {
+              const hasAmt = Boolean((r.debit && r.debit.trim()) || (r.credit && r.credit.trim()));
+              if (hasAmt && r.detail.trim()) {
+                finishAndJumpNext();
+              } else {
+                tr._inputs.debit?.focus();
+                tr._inputs.debit?.select?.();
+              }
+            } else if (key === 'debit') {
+              if (input.value.trim()) {
+                finishAndJumpNext();
+              } else {
+                tr._inputs.credit?.focus();
+                tr._inputs.credit?.select?.();
+              }
+            } else {
+              finishAndJumpNext();
+            }
+            return;
+          }
+          if (e.key === 'Tab' && !e.shiftKey && key === 'credit') {
+            e.preventDefault();
+            finishAndJumpNext();
+          }
+        });
+        td.append(input);
+        if(key==='detail') td.className='journal-description';
         tr.append(td);
       }
-      const balance=document.createElement('td');balance.className='journal-balance';tr._balTd=balance;tr.append(balance);(container||$('journal-rows')).append(tr);
+      const balance=document.createElement('td');balance.className='journal-balance';tr._balTd=balance;tr.append(balance);
+
+      const actTd=document.createElement('td');actTd.className='journal-actions-td no-print';
+      const actWrap=document.createElement('div');actWrap.className='journal-row-actions';
+
+      const editBtn=document.createElement('button');
+      editBtn.type='button';
+      editBtn.className='journal-edit-btn no-print';
+      editBtn.setAttribute('aria-label','روزنامچہ انٹری میں ترمیم کریں');
+      editBtn.onclick=()=>{
+        if(!hasData(r)) return;
+        if(editingJournalIds.has(r.id)){
+          editingJournalIds.delete(r.id);
+          for(const k of ['debit','credit']){
+            const inp=tr._inputs[k];
+            if(inp&&inp.value.trim()&&amount(inp.value)!==null){inp.value=format(amount(inp.value));r[k]=inp.value;}
+          }
+          syncJournalRowLock(tr,r);
+          recalculate();
+          save(true);
+        }else{
+          editingJournalIds.add(r.id);
+          syncJournalRowLock(tr,r);
+          tr._inputs.detail?.focus();
+        }
+      };
+
+      const remove=document.createElement('button');
+      remove.className='journal-delete journal-icon-btn no-print';
+      remove.type='button';
+      remove.append(makeJournalIconSvg('delete'));
+      remove.title='انٹری حذف کریں';
+      remove.setAttribute('aria-label','روزنامچہ انٹری حذف کریں');
+      remove.onclick=async()=>{
+        if(hasData(r)){
+          const ok=typeof window.ui_confirm==='function'?await window.ui_confirm('کیا آپ واقعی روزنامچہ کی یہ انٹری حذف کرنا چاہتے ہیں؟'):(typeof confirm==='function'?confirm('کیا آپ واقعی روزنامچہ کی یہ انٹری حذف کرنا چاہتے ہیں؟'):true);
+          if(!ok)return;
+          undo={row:structuredClone(r),index:data().rows.indexOf(r)};
+        }
+        editingJournalIds.delete(r.id);
+        data().rows=data().rows.filter(x=>x.id!==r.id);
+        refresh();
+        save(true);
+      };
+
+      tr._editBtn=editBtn;
+      tr._delBtn=remove;
+      actWrap.append(editBtn, remove);
+      actTd.append(actWrap);
+      tr.append(actTd);
+      syncJournalRowLock(tr, r);
+      (container||$('journal-rows')).append(tr);
     }
-    function refresh(){cachedOpeningDate=null;cachedOpeningResult=null;jIndexLen=-1;if(!data())getState().journal={date:today(),rows:[]};$('journal-date').value=data().date;$('journal-cash-count').value=data().cashCounts?.[data().date]||'';ensureDraft();nodes.clear();$('journal-rows').replaceChildren();const fragment=document.createDocumentFragment();rowsForDate(data().date).forEach(r=>addNode(r,fragment));$('journal-rows').append(fragment);recalculate();}
+    function refresh(){cachedOpeningDate=null;cachedOpeningResult=null;jIndexLen=-1;editingJournalIds.clear();if(!data())getState().journal={date:today(),rows:[]};$('journal-date').value=data().date;$('journal-cash-count').value=data().cashCounts?.[data().date]||'';ensureDraft();nodes.clear();$('journal-rows').replaceChildren();const fragment=document.createDocumentFragment();rowsForDate(data().date).forEach(r=>addNode(r,fragment));$('journal-rows').append(fragment);recalculate();}
     function setPage(journal){document.body.classList.toggle('journal-view',journal);document.body.classList.remove('khata-view');$('register-page').hidden=journal;$('journal-page').hidden=!journal;const khataPage=$('khata-page');if(khataPage)khataPage.hidden=true;const viewKhata=$('view-khata');if(viewKhata){viewKhata.setAttribute('aria-pressed','false');viewKhata.setAttribute('aria-selected','false');viewKhata.classList.remove('active');}$('range-drawer').hidden=true;for(const [id,sel] of [['view-register',!journal],['view-journal',journal]]){$(id).setAttribute('aria-pressed',String(sel));$(id).setAttribute('aria-selected',String(sel));$(id).classList.toggle('active',sel);}if(journal){if(data())data().date=today();refresh();}try{localStorage.setItem('hisaab-workspace',journal?'journal':'register');}catch{}}
     $('journal-cash-count').addEventListener('input',e=>{
       const input=e.target;input.value=digits(input.value);
@@ -247,6 +375,32 @@
       }
     });
     $('journal-excel')?.addEventListener('click', () => exportExcel());
+    let journalFontSize = (() => {
+      try {
+        const saved = Number.parseInt(localStorage.getItem('hisaab-journal-font') || '', 10);
+        return Number.isInteger(saved) ? Math.max(10, Math.min(24, saved)) : 16;
+      } catch { return 16; }
+    })();
+    function applyJournalFont() {
+      document.documentElement.style.setProperty('--journal-font', journalFontSize + 'px');
+      const out = $('journal-font-size');
+      if (out) out.textContent = String(journalFontSize);
+      const dec = $('journal-font-smaller');
+      const inc = $('journal-font-larger');
+      if (dec) dec.disabled = journalFontSize <= 10;
+      if (inc) inc.disabled = journalFontSize >= 24;
+    }
+    $('journal-font-smaller')?.addEventListener('click', () => {
+      journalFontSize = Math.max(10, journalFontSize - 1);
+      try { localStorage.setItem('hisaab-journal-font', String(journalFontSize)); } catch {}
+      applyJournalFont();
+    });
+    $('journal-font-larger')?.addEventListener('click', () => {
+      journalFontSize = Math.min(24, journalFontSize + 1);
+      try { localStorage.setItem('hisaab-journal-font', String(journalFontSize)); } catch {}
+      applyJournalFont();
+    });
+    applyJournalFont();
     function add(){const row=ensureDraft();if(!nodes.has(row.id))addNode(row);nodes.get(row.id).querySelector('textarea').focus();}
     $('journal-undo').onclick=()=>{if(!undo)return;data().rows.splice(Math.min(undo.index,data().rows.length),0,undo.row);data().date=undo.row.date;undo=null;refresh();save(true);};
     function preparePrint(){
@@ -265,7 +419,7 @@
       let bal=openingBalance().value,totD=0n,totC=0n;
       const openText=fmtBalText(bal);
       const entryRows=selected().map((r,i)=>{const d=amount(r.debit),c=amount(r.credit);bal+=c-d;totD+=d;totC+=c;return [i+1,r.detail,{number:String(d)},{number:String(c)},fmtBalText(bal)];});
-      const rows=[['نمبر شمار','تفصیل','بنام','جمع','بقایا'],['','پچھلا بقایا','','',openText],...entryRows,['','کل حساب / آخری بقایا',{number:String(totD)},{number:String(totC)},fmtBalText(bal)]];
+      const rows=[['نمبر شمار','تفصیل','بنام','جمع','بقایا'],['—','ابتدائی بیلنس (سابقہ کیش)','','',openText],...entryRows,['','کل حساب / آخری بقایا',{number:String(totD)},{number:String(totC)},fmtBalText(bal)]];
       rows.push([],['','روزانہ کیش خلاصہ'],['','سابقہ کیش','','',openText],['','ٹوٹل جمع','','',{number:String(totC)}],['','ٹوٹل بنام','','',{number:String(totD)}],['','حساب کے مطابق موجود ہونا چاہیے','','',{number:String(bal)}]);
       const raw=data().cashCounts?.[data().date]||'',count=amount(raw);
       rows.push(['','موجودہ نقد بیلنس','','',raw.trim()?{number:String(count)}:'درج نہیں کیا']);

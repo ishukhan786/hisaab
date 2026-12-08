@@ -2594,53 +2594,55 @@ html[data-theme="dark"] .dir-tfoot-val.is-zero .dir-bal-tag {
     justify-content: space-between !important;
     align-items: center !important;
     background: #eef4f0 !important;
-    padding: 5px 12px 4px !important;
-    font-size: 9pt !important;
+    padding: 2px 10px !important;
+    font-size: 8.5pt !important;
     font-weight: 700 !important;
     color: #174233 !important;
     border-bottom: 1px solid #cbdacf !important;
-    line-height: 1.8 !important;
+    line-height: 1.5 !important;
   }
 
   .khata-print-info-grid {
-    display: grid !important;
-    grid-template-columns: 1.25fr 0.85fr 1fr !important;
-    row-gap: 14px !important;
-    column-gap: 16px !important;
-    padding: 11px 14px 10px !important;
-    font-size: 9pt !important;
-    line-height: 2.1 !important;
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 12px !important;
+    padding: 5px 12px !important;
+    font-size: 8.8pt !important;
+    line-height: 1.5 !important;
   }
 
   .khata-print-info-cell {
-    display: flex !important;
+    display: inline-flex !important;
     align-items: baseline !important;
-    gap: 8px !important;
-    line-height: 2.1 !important;
+    gap: 5px !important;
+    line-height: 1.5 !important;
+    min-width: 0 !important;
   }
 
   .khata-print-info-cell.cell-address {
-    grid-column: 1 / -1 !important;
+    grid-column: auto !important;
   }
 
   .khata-print-info-cell .info-label {
     color: #555555 !important;
     white-space: nowrap !important;
-    line-height: 2.1 !important;
+    line-height: 1.5 !important;
   }
 
   .khata-print-info-cell .info-val {
     color: #000000 !important;
     font-weight: 700 !important;
-    line-height: 2.1 !important;
+    line-height: 1.5 !important;
   }
 
   .khata-print-info-cell .info-val.info-name {
     font-family: Calibri, 'Segoe UI', Arial, sans-serif !important;
-    font-size: 11.5pt !important;
+    font-size: 10.5pt !important;
     font-weight: 700 !important;
     color: #123d2f !important;
-    line-height: 2.1 !important;
+    line-height: 1.5 !important;
   }
 
   .khata-print-info-cell .info-code {
@@ -4698,75 +4700,143 @@ html[data-theme="dark"] .khata-filter-badge {
     display: none !important;
   }
 
-  body.khata-temp-print-mode #khata-directory-view > :not(#khata-temp-section),
-  body.khata-temp-print-mode .khata-temp-toolbar,
-  body.khata-temp-print-mode .khata-temp-table .no-print {
+  body.khata-view.khata-temp-print-mode #khata-ledger-view,
+  body.khata-view.khata-temp-print-mode #khata-directory-view > :not(#khata-temp-section),
+  body.khata-view.khata-temp-print-mode .khata-temp-toolbar,
+  body.khata-view.khata-temp-print-mode .khata-temp-table .no-print {
     display: none !important;
   }
-  body.khata-temp-print-mode #khata-temp-section {
+  body.khata-view.khata-temp-print-mode #khata-directory-view {
+    display: block !important;
+    background: #ffffff !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  body.khata-view.khata-temp-print-mode #khata-temp-section {
     display: block !important;
     padding: 0 !important;
+    margin: 0 !important;
+    background: #ffffff !important;
   }
-  body.khata-temp-print-mode .khata-temp-print-head {
+  body.khata-view.khata-temp-print-mode .khata-temp-print-head {
     display: block !important;
-    text-align: center;
-    border-bottom: 2px solid #000;
-    padding-bottom: 8px;
-    margin-bottom: 12px;
+    text-align: center !important;
+    border-bottom: 2px solid #174233 !important;
+    padding-bottom: 8px !important;
+    margin-bottom: 12px !important;
   }
-  body.khata-temp-print-mode .khata-temp-print-head h2 {
-    margin: 0;
-    font-size: 20px;
-    color: #000;
+  body.khata-view.khata-temp-print-mode .khata-temp-print-head h2 {
+    margin: 0 !important;
+    font-family: 'Bombay Black Unicode', Calibri, 'Segoe UI', Arial, sans-serif !important;
+    font-size: 20pt !important;
+    font-weight: 900 !important;
+    color: #000000 !important;
+    line-height: 1.5 !important;
   }
-  body.khata-temp-print-mode .khata-temp-print-meta {
-    margin: 4px 0 0;
-    font-size: 12px;
-    color: #000;
-    font-weight: 700;
-  }
-  body.khata-temp-print-mode .khata-temp-summary {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
-    margin-bottom: 10px;
-  }
-  body.khata-temp-print-mode .khata-temp-stat {
-    border: 1px solid #000 !important;
-    background: #fff !important;
-    color: #000 !important;
-    padding: 6px 8px !important;
-  }
-  body.khata-temp-print-mode .khata-temp-stat span,
-  body.khata-temp-print-mode .khata-temp-stat strong {
-    color: #000 !important;
-  }
-  body.khata-temp-print-mode .khata-temp-table {
-    width: 100%;
-    border-collapse: collapse;
-    table-layout: auto;
-  }
-  body.khata-temp-print-mode .khata-temp-table th,
-  body.khata-temp-print-mode .khata-temp-table td {
-    border: 1px solid #000 !important;
-    color: #000 !important;
-    background: #fff !important;
-    padding: 6px 6px !important;
-    font-size: 12px !important;
-  }
-  body.khata-temp-print-mode .khata-temp-table thead th {
-    background: #edf1eb !important;
-  }
-  body.khata-temp-print-mode .khata-temp-table tfoot th,
-  body.khata-temp-print-mode .khata-temp-table tfoot td {
-    background: #e4eee2 !important;
+  body.khata-view.khata-temp-print-mode .khata-temp-print-meta {
+    margin: 3px 0 0 !important;
+    font-size: 9.5pt !important;
+    color: #334155 !important;
     font-weight: 700 !important;
   }
-  body.khata-temp-print-mode .temp-type-badge,
-  body.khata-temp-print-mode .temp-status-badge {
-    border: 1px solid #000 !important;
-    background: #fff !important;
-    color: #000 !important;
+  body.khata-view.khata-temp-print-mode .khata-temp-summary {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+    margin-bottom: 12px !important;
+  }
+  body.khata-view.khata-temp-print-mode .khata-temp-stat {
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 6px !important;
+    padding: 7px 10px !important;
+    text-align: center !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  body.khata-view.khata-temp-print-mode .khata-temp-stat.is-receivable {
+    background: #fef2f2 !important;
+    border-color: #fca5a5 !important;
+  }
+  body.khata-view.khata-temp-print-mode .khata-temp-stat.is-receivable strong { color: #b91c1c !important; }
+  body.khata-view.khata-temp-print-mode .khata-temp-stat.is-payable {
+    background: #f0fdf4 !important;
+    border-color: #86efac !important;
+  }
+  body.khata-view.khata-temp-print-mode .khata-temp-stat.is-payable strong { color: #15803d !important; }
+  body.khata-view.khata-temp-print-mode .khata-temp-stat.is-pending {
+    background: #fffbeb !important;
+    border-color: #fcd34d !important;
+  }
+  body.khata-view.khata-temp-print-mode .khata-temp-stat.is-pending strong { color: #92400e !important; }
+  body.khata-view.khata-temp-print-mode .khata-temp-stat span {
+    display: block !important;
+    font-size: 8.5pt !important;
+    font-weight: 700 !important;
+    color: #334155 !important;
+    margin-bottom: 2px !important;
+  }
+  body.khata-view.khata-temp-print-mode .khata-temp-stat strong {
+    font-size: 13pt !important;
+    font-weight: 800 !important;
+  }
+  body.khata-view.khata-temp-print-mode .khata-temp-table-wrap {
+    overflow: visible !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: #ffffff !important;
+  }
+  body.khata-view.khata-temp-print-mode .khata-temp-table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    border: 1.25px solid #1f2937 !important;
+    table-layout: auto !important;
+  }
+  body.khata-view.khata-temp-print-mode .khata-temp-table th:not(.no-print),
+  body.khata-view.khata-temp-print-mode .khata-temp-table td:not(.no-print) {
+    border: 1px solid #4b5563 !important;
+    color: #000000 !important;
+    background: #ffffff !important;
+    padding: 6px 7px !important;
+    font-size: 9.5pt !important;
+    font-weight: 700 !important;
+    vertical-align: middle !important;
+    position: static !important;
+    transform: none !important;
+  }
+  body.khata-view.khata-temp-print-mode .khata-temp-table thead th:not(.no-print) {
+    background: #eef4f0 !important;
+    color: #174233 !important;
+    border-bottom: 1.5px solid #174233 !important;
+    font-weight: 800 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  body.khata-view.khata-temp-print-mode .khata-temp-table tbody tr:nth-child(even) td:not(.no-print) {
+    background: #f9fbfa !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  body.khata-view.khata-temp-print-mode .khata-temp-table tfoot th,
+  body.khata-view.khata-temp-print-mode .khata-temp-table tfoot td:not(.no-print) {
+    background: #e6f2ea !important;
+    color: #000000 !important;
+    border-top: 1.5px solid #174233 !important;
+    border-bottom: 1.5px solid #174233 !important;
+    font-weight: 800 !important;
+    font-size: 10pt !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  body.khata-view.khata-temp-print-mode .temp-type-badge,
+  body.khata-view.khata-temp-print-mode .temp-status-badge {
+    border: 1px solid #64748b !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    padding: 1px 6px !important;
+    font-size: 8.5pt !important;
   }
 }
 
@@ -5280,6 +5350,59 @@ html[data-theme="dark"] .khata-filter-badge {
   html[data-theme="dark"] .temp-pay-hist-info strong { color: #6ee7b7 !important; }
   html[data-theme="dark"] .temp-pay-hist-info span { color: #9bcbb2 !important; }
 
+  /* Non-editable Opening Balance First Row in Customers Khata Table */
+  .khata-table tbody.khata-opening-tbody tr.khata-opening-row,
+  .khata-table tbody.khata-opening-tbody tr.khata-opening-row > td {
+    background: #eef7f2 !important;
+    font-weight: 700 !important;
+    user-select: none;
+  }
+  .khata-table tbody.khata-opening-tbody tr.khata-opening-row > td.td-serial {
+    background: #e3f1e9 !important;
+    color: #14533b !important;
+    text-align: center;
+  }
+  .khata-table tbody.khata-opening-tbody tr.khata-opening-row > td.khata-opening-date {
+    text-align: center;
+    color: #365747 !important;
+    font-size: 13px;
+    padding: 8px 6px !important;
+  }
+  .khata-table tbody.khata-opening-tbody tr.khata-opening-row > td.khata-opening-detail {
+    text-align: right;
+    color: #134e3a !important;
+    padding: 8px 14px !important;
+    font-size: 14px;
+  }
+  html[data-theme="dark"] .khata-table tbody.khata-opening-tbody tr.khata-opening-row,
+  html[data-theme="dark"] .khata-table tbody.khata-opening-tbody tr.khata-opening-row > td {
+    background: #142a1f !important;
+    border-color: rgba(52, 211, 153, 0.22) !important;
+  }
+  html[data-theme="dark"] .khata-table tbody.khata-opening-tbody tr.khata-opening-row > td.td-serial {
+    background: #173326 !important;
+    color: #6ee7b7 !important;
+  }
+  html[data-theme="dark"] .khata-table tbody.khata-opening-tbody tr.khata-opening-row > td.khata-opening-date {
+    color: #9bcbb2 !important;
+  }
+  html[data-theme="dark"] .khata-table tbody.khata-opening-tbody tr.khata-opening-row > td.khata-opening-detail {
+    color: #d1fae5 !important;
+  }
+  @media print {
+    .khata-table tbody.khata-opening-tbody tr.khata-opening-row,
+    .khata-table tbody.khata-opening-tbody tr.khata-opening-row > td {
+      background: #f3f7f4 !important;
+      color: #000000 !important;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    .khata-table tbody.khata-opening-tbody tr.khata-opening-row > td.khata-opening-detail,
+    .khata-table tbody.khata-opening-tbody tr.khata-opening-row > td.khata-opening-date {
+      color: #000000 !important;
+    }
+  }
+
   @media screen and (max-width: 900px) {
     .khata-temp-summary {
       grid-template-columns: 1fr;
@@ -5433,6 +5556,1074 @@ html[data-theme="dark"] .khata-filter-badge {
     background: #261842 !important;
     color: #ddd6fe !important;
     border-color: rgba(167, 139, 250, 0.35) !important;
+  }
+
+  /* ==========================================================================
+     PRO KHATA UPGRADES: Edit/Save Lock, Font Control, Entry Search/Filter,
+     Quick Tags, WhatsApp Reminder, Last Activity & Credit Limit Alerts
+     ========================================================================== */
+
+  /* 1. Row Edit/Save Lock Button & Locked Row State */
+  .khata-table col.col-delete { width: 118px !important; }
+  .khata-table td.td-delete {
+    white-space: nowrap !important;
+  }
+  .btn-khata-row-edit {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 28px;
+    min-height: 28px;
+    padding: 0 9px;
+    border-radius: 7px;
+    font-size: 11.5px;
+    font-weight: 700;
+    font-family: inherit;
+    background: #e0f2fe !important;
+    color: #0369a1 !important;
+    border: 1px solid #93c5fd !important;
+    cursor: pointer;
+    margin-inline-end: 4px;
+    transition: all 0.14s ease;
+  }
+  .btn-khata-row-edit:hover {
+    background: #bae6fd !important;
+  }
+  .btn-khata-row-edit.is-editing {
+    background: #dcfce7 !important;
+    color: #15803d !important;
+    border-color: #4ade80 !important;
+  }
+  .khata-table tr.is-row-locked td :is(input, textarea) {
+    cursor: default;
+  }
+  .khata-table tr.is-row-locked td input.date-input:disabled {
+    opacity: 0.92;
+    color: inherit;
+    -webkit-text-fill-color: currentColor;
+    background: transparent;
+  }
+  .khata-table tr.is-row-editing td {
+    background: #f0fdf4 !important;
+  }
+
+  /* 2. Khata Font Size Control */
+  .khata-font-control {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: #ebf4ee;
+    border: 1px solid #c2d8cb;
+    border-radius: 10px;
+    padding: 2px 6px;
+    height: 36px;
+  }
+  .khata-font-lbl {
+    font-size: 12px;
+    font-weight: 700;
+    color: #285440;
+    padding-inline: 3px;
+  }
+  .khata-font-control button {
+    width: 28px;
+    min-width: 28px;
+    height: 28px;
+    min-height: 28px;
+    padding: 0;
+    border-radius: 7px;
+    background: #ffffff !important;
+    border: 1px solid #b8d2c2 !important;
+    color: #12523c !important;
+    font: 700 14px Arial, sans-serif;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .khata-font-control button:hover:not(:disabled) {
+    background: #dff0e6 !important;
+    border-color: #34d399 !important;
+  }
+  .khata-font-control button:disabled { opacity: 0.42; cursor: not-allowed; }
+  .khata-font-control output {
+    min-width: 24px;
+    text-align: center;
+    font: 700 13px Calibri, 'Segoe UI', Arial, sans-serif;
+    color: #134834;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Apply --khata-font across entire Khata ledger table (App UI) */
+  html body.app-shell .khata-table thead th,
+  html body.app-shell .khata-table td.td-serial,
+  html body.app-shell .khata-table td.khata-opening-date,
+  html body.app-shell .khata-table td.khata-opening-detail,
+  html body.app-shell .khata-table td input,
+  html body.app-shell .khata-table td textarea,
+  html body.app-shell .khata-table td.td-baqaya,
+  html body.app-shell .khata-table .khata-screen-bal,
+  html body.app-shell .khata-table tfoot th,
+  html body.app-shell .khata-table tfoot td {
+    font-size: var(--khata-font, 15px) !important;
+  }
+
+  /* 3. WhatsApp Reminder Button (Profile & Directory) */
+  .btn-khata-whatsapp {
+    background: linear-gradient(135deg, #22c55e 0%, #15803d 100%) !important;
+    color: #ffffff !important;
+    border-color: #15803d !important;
+  }
+  .btn-khata-whatsapp:hover {
+    background: linear-gradient(135deg, #16a34a 0%, #166534 100%) !important;
+  }
+  .dir-action-btns {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .btn-dir-wa {
+    width: 32px;
+    min-width: 32px;
+    height: 32px;
+    min-height: 32px;
+    padding: 0;
+    border-radius: 8px;
+    background: #dcfce7 !important;
+    color: #15803d !important;
+    border: 1px solid #86efac !important;
+    font-size: 14px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.14s ease, background 0.14s ease;
+  }
+  .btn-dir-wa:hover {
+    background: #bbf7d0 !important;
+    transform: translateY(-1px);
+  }
+
+  /* 4. In-Khata Entry Search, Type Filter & Quick Tags Bar */
+  .khata-entry-tools-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 8px 14px;
+    margin: 0 0 10px;
+    background: #f4faf6;
+    border: 1px solid #cfe2d6;
+    border-radius: 12px;
+  }
+  .khata-entry-search-wrap {
+    position: relative;
+    flex: 1 1 220px;
+    max-width: 320px;
+    display: flex;
+    align-items: center;
+  }
+  .khata-entry-search-ico {
+    position: absolute;
+    inset-inline-start: 10px;
+    font-size: 13px;
+    pointer-events: none;
+    opacity: 0.7;
+  }
+  .khata-entry-search-input {
+    width: 100%;
+    height: 34px;
+    padding: 4px 10px;
+    padding-inline-start: 30px;
+    border-radius: 9px;
+    border: 1px solid #bfd7c8;
+    background: #ffffff;
+    font-size: 13px;
+    font-family: inherit;
+    color: #153e2e;
+  }
+  .khata-entry-type-pills {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: #e7f2eb;
+    padding: 3px;
+    border-radius: 10px;
+    border: 1px solid #c5ddd0;
+  }
+  .khata-type-pill {
+    height: 28px;
+    min-height: 28px;
+    padding: 0 11px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent !important;
+    color: #365747 !important;
+    font-size: 12px;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.14s ease;
+  }
+  .khata-type-pill.active {
+    background: #0f766e !important;
+    color: #ffffff !important;
+  }
+  .khata-type-pill.is-banam.active {
+    background: #dc2626 !important;
+    color: #ffffff !important;
+  }
+  .khata-type-pill.is-jama.active {
+    background: #059669 !important;
+    color: #ffffff !important;
+  }
+  .khata-quick-tags {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  .khata-quick-tags-lbl {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #466656;
+  }
+  .khata-quick-tag {
+    height: 26px;
+    min-height: 26px;
+    padding: 0 9px;
+    border-radius: 999px;
+    background: #ffffff !important;
+    border: 1px solid #bcd6c7 !important;
+    color: #14533b !important;
+    font-size: 11.5px;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.14s ease;
+  }
+  .khata-quick-tag:hover {
+    background: #dcfce7 !important;
+    border-color: #34d399 !important;
+    color: #065f46 !important;
+  }
+
+  /* 5. Last Activity & Credit Limit Alert Badges */
+  .khata-last-activity-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 600;
+    background: #edf5f0;
+    color: #4a6b5b;
+    border: 1px solid #d1e3d8;
+    margin-inline-start: 6px;
+  }
+  .khata-credit-alert-badge,
+  .khata-dir-limit-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    background: #fee2e2;
+    color: #b91c1c;
+    border: 1px solid #fca5a5;
+    margin-inline-start: 6px;
+    white-space: nowrap;
+  }
+
+  /* Dark Mode Overrides for Pro Khata Upgrades */
+  html[data-theme="dark"] .btn-khata-row-edit {
+    background: rgba(14, 165, 233, 0.18) !important;
+    color: #7dd3fc !important;
+    border-color: rgba(56, 189, 248, 0.4) !important;
+  }
+  html[data-theme="dark"] .btn-khata-row-edit.is-editing {
+    background: rgba(16, 185, 129, 0.22) !important;
+    color: #6ee7b7 !important;
+    border-color: rgba(52, 211, 153, 0.45) !important;
+  }
+  html[data-theme="dark"] .khata-table tr.is-row-editing td {
+    background: #122e22 !important;
+  }
+  html[data-theme="dark"] .khata-font-control {
+    background: #13261d !important;
+    border-color: rgba(52, 211, 153, 0.28) !important;
+  }
+  html[data-theme="dark"] .khata-font-lbl { color: #a7d9be !important; }
+  html[data-theme="dark"] .khata-font-control button {
+    background: #1a3528 !important;
+    border-color: rgba(52, 211, 153, 0.32) !important;
+    color: #6ee7b7 !important;
+  }
+  html[data-theme="dark"] .khata-font-control output { color: #ecfdf5 !important; }
+  html[data-theme="dark"] .khata-entry-tools-bar {
+    background: #102018 !important;
+    border-color: rgba(52, 211, 153, 0.22) !important;
+  }
+  html[data-theme="dark"] .khata-entry-search-input {
+    background: #0c1812 !important;
+    border-color: rgba(52, 211, 153, 0.28) !important;
+    color: #ecfdf5 !important;
+  }
+  html[data-theme="dark"] .khata-entry-type-pills {
+    background: #0b1711 !important;
+    border-color: rgba(52, 211, 153, 0.24) !important;
+  }
+  html[data-theme="dark"] .khata-type-pill:not(.active) { color: #a7d9be !important; }
+  html[data-theme="dark"] .khata-quick-tags-lbl { color: #9bcbb2 !important; }
+  html[data-theme="dark"] .khata-quick-tag {
+    background: #142a1f !important;
+    border-color: rgba(52, 211, 153, 0.28) !important;
+    color: #a7f3d0 !important;
+  }
+  html[data-theme="dark"] .khata-quick-tag:hover {
+    background: #1a3b2c !important;
+    border-color: #34d399 !important;
+  }
+  html[data-theme="dark"] .khata-last-activity-badge {
+    background: #152b20 !important;
+    color: #9bcbb2 !important;
+    border-color: rgba(52, 211, 153, 0.22) !important;
+  }
+  html[data-theme="dark"] .khata-credit-alert-badge,
+  html[data-theme="dark"] .khata-dir-limit-badge {
+    background: rgba(239, 68, 68, 0.2) !important;
+    color: #fca5a5 !important;
+    border-color: rgba(248, 113, 113, 0.4) !important;
+  }
+  html[data-theme="dark"] .btn-dir-wa {
+    background: rgba(34, 197, 94, 0.18) !important;
+    color: #86efac !important;
+    border-color: rgba(74, 222, 128, 0.35) !important;
+  }
+
+  /* ==========================================================================
+     DIRECTORY SUMMARY KPI CARDS — Non-Clickable Executive Design (Light & Dark)
+     ========================================================================== */
+  html body.app-shell .khata-dir-stats-grid {
+    gap: 14px !important;
+    padding: 14px 20px !important;
+    background: linear-gradient(180deg, #f6fbf8 0%, #edf6f1 100%) !important;
+    border-bottom: 1px solid #d4e6dc !important;
+  }
+  html body.app-shell .khata-dir-stats-grid .khata-stat-box {
+    position: relative !important;
+    overflow: hidden !important;
+    cursor: default !important;
+    user-select: text !important;
+    padding: 13px 16px 12px !important;
+    border-radius: 14px !important;
+    border: 1px solid #d5e4dc !important;
+    box-shadow: 0 3px 12px rgba(16, 56, 40, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.85) !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 4px !important;
+    transition: none !important;
+  }
+  html body.app-shell .khata-dir-stats-grid .khata-stat-box:hover {
+    transform: none !important;
+    translate: none !important;
+    box-shadow: 0 3px 12px rgba(16, 56, 40, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.85) !important;
+  }
+  html body.app-shell .khata-dir-stats-grid .khata-stat-box::before {
+    content: '';
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: 0;
+    height: 3.5px;
+    border-radius: 14px 14px 0 0;
+  }
+  html body.app-shell .khata-dir-stats-grid .khata-stat-label {
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.1px !important;
+    opacity: 0.92 !important;
+  }
+  html body.app-shell .khata-dir-stats-grid .khata-stat-val {
+    font-size: 22px !important;
+    font-weight: 800 !important;
+    line-height: 1.25 !important;
+    font-variant-numeric: tabular-nums !important;
+  }
+
+  /* Light Mode Card Themes */
+  html body.app-shell .khata-dir-stats-grid .khata-stat-box.count {
+    background: linear-gradient(160deg, #f5f7ff 0%, #eaefff 100%) !important;
+    border-color: #c7d2fe !important;
+  }
+  html body.app-shell .khata-dir-stats-grid .khata-stat-box.count::before { background: linear-gradient(90deg, #6366f1, #818cf8); }
+  html body.app-shell .khata-dir-stats-grid .khata-stat-box.count .khata-stat-label { color: #3730a3 !important; }
+  html body.app-shell .khata-dir-stats-grid .khata-stat-box.count .khata-stat-val { color: #1e1b4b !important; }
+
+  html body.app-shell .khata-dir-stats-grid .khata-stat-box.banam {
+    background: linear-gradient(160deg, #fff5f6 0%, #ffe6e9 100%) !important;
+    border-color: #fecdd3 !important;
+  }
+  html body.app-shell .khata-dir-stats-grid .khata-stat-box.banam::before { background: linear-gradient(90deg, #e11d48, #fb7185); }
+  html body.app-shell .khata-dir-stats-grid .khata-stat-box.banam .khata-stat-label { color: #9f1239 !important; }
+  html body.app-shell .khata-dir-stats-grid .khata-stat-box.banam .khata-stat-val { color: #be123c !important; }
+
+  html body.app-shell .khata-dir-stats-grid .khata-stat-box.jama {
+    background: linear-gradient(160deg, #f0fdf7 0%, #dafae9 100%) !important;
+    border-color: #a7f3d0 !important;
+  }
+  html body.app-shell .khata-dir-stats-grid .khata-stat-box.jama::before { background: linear-gradient(90deg, #059669, #34d399); }
+  html body.app-shell .khata-dir-stats-grid .khata-stat-box.jama .khata-stat-label { color: #065f46 !important; }
+  html body.app-shell .khata-dir-stats-grid .khata-stat-box.jama .khata-stat-val { color: #047857 !important; }
+
+  html body.app-shell .khata-dir-stats-grid .khata-stat-box.balance {
+    background: linear-gradient(160deg, #f0f9ff 0%, #dff2fe 100%) !important;
+    border-color: #bae6fd !important;
+  }
+  html body.app-shell .khata-dir-stats-grid .khata-stat-box.balance::before { background: linear-gradient(90deg, #0284c7, #38bdf8); }
+  html body.app-shell .khata-dir-stats-grid .khata-stat-box.balance .khata-stat-label { color: #075985 !important; }
+  html body.app-shell .khata-dir-stats-grid .khata-stat-box.balance .khata-stat-val { color: #0369a1 !important; }
+  html body.app-shell .khata-dir-stats-grid .khata-stat-box.balance.is-jama {
+    background: linear-gradient(160deg, #ecfdf5 0%, #d1fae5 100%) !important;
+    border-color: #6ee7b7 !important;
+  }
+  html body.app-shell .khata-dir-stats-grid .khata-stat-box.balance.is-jama::before { background: linear-gradient(90deg, #047857, #10b981); }
+  html body.app-shell .khata-dir-stats-grid .khata-stat-box.balance.is-jama .khata-stat-label { color: #065f46 !important; }
+  html body.app-shell .khata-dir-stats-grid .khata-stat-box.balance.is-jama .khata-stat-val { color: #047857 !important; }
+  html body.app-shell .khata-dir-stats-grid .khata-stat-box.balance.is-banam {
+    background: linear-gradient(160deg, #fff1f2 0%, #ffe4e6 100%) !important;
+    border-color: #fda4af !important;
+  }
+  html body.app-shell .khata-dir-stats-grid .khata-stat-box.balance.is-banam::before { background: linear-gradient(90deg, #be123c, #f43f5e); }
+  html body.app-shell .khata-dir-stats-grid .khata-stat-box.balance.is-banam .khata-stat-label { color: #9f1239 !important; }
+  html body.app-shell .khata-dir-stats-grid .khata-stat-box.balance.is-banam .khata-stat-val { color: #be123c !important; }
+
+  /* Dark Mode Card Themes */
+  html[data-theme="dark"] body.app-shell .khata-dir-stats-grid {
+    background: #0d1a14 !important;
+    border-bottom-color: rgba(52, 211, 153, 0.2) !important;
+  }
+  html[data-theme="dark"] body.app-shell .khata-dir-stats-grid .khata-stat-box {
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
+  }
+  html[data-theme="dark"] body.app-shell .khata-dir-stats-grid .khata-stat-box:hover {
+    transform: none !important;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
+  }
+  html[data-theme="dark"] body.app-shell .khata-dir-stats-grid .khata-stat-box.count {
+    background: linear-gradient(160deg, #1b2238 0%, #141a2c 100%) !important;
+    border-color: rgba(129, 140, 248, 0.32) !important;
+  }
+  html[data-theme="dark"] body.app-shell .khata-dir-stats-grid .khata-stat-box.count .khata-stat-label { color: #a5b4fc !important; }
+  html[data-theme="dark"] body.app-shell .khata-dir-stats-grid .khata-stat-box.count .khata-stat-val { color: #e0e7ff !important; }
+
+  html[data-theme="dark"] body.app-shell .khata-dir-stats-grid .khata-stat-box.banam {
+    background: linear-gradient(160deg, #2d161d 0%, #221016 100%) !important;
+    border-color: rgba(251, 113, 133, 0.32) !important;
+  }
+  html[data-theme="dark"] body.app-shell .khata-dir-stats-grid .khata-stat-box.banam .khata-stat-label { color: #fda4af !important; }
+  html[data-theme="dark"] body.app-shell .khata-dir-stats-grid .khata-stat-box.banam .khata-stat-val { color: #fb7185 !important; }
+
+  html[data-theme="dark"] body.app-shell .khata-dir-stats-grid .khata-stat-box.jama {
+    background: linear-gradient(160deg, #102c21 0%, #0c221a 100%) !important;
+    border-color: rgba(52, 211, 153, 0.32) !important;
+  }
+  html[data-theme="dark"] body.app-shell .khata-dir-stats-grid .khata-stat-box.jama .khata-stat-label { color: #6ee7b7 !important; }
+  html[data-theme="dark"] body.app-shell .khata-dir-stats-grid .khata-stat-box.jama .khata-stat-val { color: #34d399 !important; }
+
+  html[data-theme="dark"] body.app-shell .khata-dir-stats-grid .khata-stat-box.balance {
+    background: linear-gradient(160deg, #112738 0%, #0d1e2b 100%) !important;
+    border-color: rgba(56, 189, 248, 0.32) !important;
+  }
+  html[data-theme="dark"] body.app-shell .khata-dir-stats-grid .khata-stat-box.balance .khata-stat-label { color: #7dd3fc !important; }
+  html[data-theme="dark"] body.app-shell .khata-dir-stats-grid .khata-stat-box.balance .khata-stat-val { color: #bae6fd !important; }
+  html[data-theme="dark"] body.app-shell .khata-dir-stats-grid .khata-stat-box.balance.is-jama {
+    background: linear-gradient(160deg, #102d22 0%, #0c231a 100%) !important;
+    border-color: rgba(52, 211, 153, 0.38) !important;
+  }
+  html[data-theme="dark"] body.app-shell .khata-dir-stats-grid .khata-stat-box.balance.is-jama .khata-stat-label { color: #6ee7b7 !important; }
+  html[data-theme="dark"] body.app-shell .khata-dir-stats-grid .khata-stat-box.balance.is-jama .khata-stat-val { color: #34d399 !important; }
+  html[data-theme="dark"] body.app-shell .khata-dir-stats-grid .khata-stat-box.balance.is-banam {
+    background: linear-gradient(160deg, #2e161d 0%, #231016 100%) !important;
+    border-color: rgba(251, 113, 133, 0.38) !important;
+  }
+  html[data-theme="dark"] body.app-shell .khata-dir-stats-grid .khata-stat-box.balance.is-banam .khata-stat-label { color: #fda4af !important; }
+  html[data-theme="dark"] body.app-shell .khata-dir-stats-grid .khata-stat-box.balance.is-banam .khata-stat-val { color: #fb7185 !important; }
+
+  /* ==========================================================================
+     CUSTOMER KHATA DIRECTORY — CLEAN SAAS ACCOUNTING UI/UX REFACTOR
+     (Consistent 12px/8px/6px Radii, Ghost Action Buttons, Soft Tinted Cards,
+      Segmented Pill Tabs, Dense Table & Sleek Eye Action Icon)
+     ========================================================================== */
+
+  /* 1. Global Canvas & Card Container */
+  html body.app-shell #khata-directory-view {
+    background: #f8fafc !important;
+    border-radius: 12px !important;
+    border: 1px solid #e2e8f0 !important;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+    overflow: hidden;
+  }
+  html body.app-shell #khata-directory-view .khata-dir-header-card {
+    background: #ffffff !important;
+    border-bottom: 1px solid #e2e8f0 !important;
+    padding: 14px 20px !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+  html body.app-shell #khata-directory-view .khata-dir-title,
+  html body.app-shell #khata-directory-view h1 {
+    color: #1e293b !important;
+  }
+  html body.app-shell #khata-directory-view .khata-dir-subtitle {
+    color: #64748b !important;
+  }
+
+  /* 2. Search Bar (Thin 1px Border, RTL Right-Side Icon) & Action Buttons */
+  html body.app-shell #khata-directory-view .khata-dir-search-input {
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 8px !important;
+    background: #ffffff !important;
+    color: #1e293b !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03) !important;
+    padding-inline-start: 36px !important;
+  }
+  html body.app-shell #khata-directory-view .khata-dir-search-input:focus {
+    border-color: #0ea5e9 !important;
+    box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.14) !important;
+    outline: none !important;
+  }
+  html body.app-shell #khata-directory-view .khata-dir-search-icon {
+    inset-inline-start: 11px !important;
+    inset-inline-end: auto !important;
+    color: #94a3b8 !important;
+    opacity: 0.85 !important;
+  }
+
+  /* Outline/Ghost PDF & Excel Buttons + Solid Primary Add Customer Button */
+  html body.app-shell #khata-directory-view #btn-khata-dir-print {
+    background: #ffffff !important;
+    background-image: none !important;
+    color: #2563eb !important;
+    border: 1px solid #bfdbfe !important;
+    border-radius: 8px !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+    font-weight: 700 !important;
+  }
+  html body.app-shell #khata-directory-view #btn-khata-dir-print:hover {
+    background: #eff6ff !important;
+    border-color: #93c5fd !important;
+    color: #1d4ed8 !important;
+  }
+  html body.app-shell #khata-directory-view #btn-khata-dir-excel {
+    background: #ffffff !important;
+    background-image: none !important;
+    color: #059669 !important;
+    border: 1px solid #a7f3d0 !important;
+    border-radius: 8px !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+    font-weight: 700 !important;
+  }
+  html body.app-shell #khata-directory-view #btn-khata-dir-excel:hover {
+    background: #ecfdf5 !important;
+    border-color: #6ee7b7 !important;
+    color: #047857 !important;
+  }
+  html body.app-shell #khata-directory-view #btn-new-khata-top {
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
+    color: #ffffff !important;
+    border: 1px solid #059669 !important;
+    border-radius: 8px !important;
+    box-shadow: 0 2px 6px rgba(5, 150, 105, 0.24) !important;
+    font-weight: 700 !important;
+  }
+  html body.app-shell #khata-directory-view #btn-new-khata-top:hover {
+    background: linear-gradient(135deg, #059669 0%, #047857 100%) !important;
+    box-shadow: 0 4px 10px rgba(5, 150, 105, 0.32) !important;
+  }
+
+  /* 3. Summary Cards — No Thick Top Bar, Soft Tinted Background + Watermark Icon */
+  html body.app-shell #khata-directory-view .khata-dir-stats-grid {
+    background: #f8fafc !important;
+    border-bottom: 1px solid #e2e8f0 !important;
+    padding: 14px 20px !important;
+    gap: 12px !important;
+  }
+  html body.app-shell #khata-directory-view .khata-dir-stats-grid .khata-stat-box {
+    border-radius: 12px !important;
+    padding: 14px 16px !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+    align-items: flex-start !important;
+    text-align: right !important;
+  }
+  html body.app-shell #khata-directory-view .khata-dir-stats-grid .khata-stat-box::before {
+    display: none !important;
+  }
+  html body.app-shell #khata-directory-view .khata-stat-watermark {
+    position: absolute;
+    inset-inline-end: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    opacity: 0.16;
+    pointer-events: none;
+    display: inline-flex;
+  }
+  html body.app-shell #khata-directory-view .khata-dir-stats-grid .khata-stat-label {
+    font-size: 12.5px !important;
+    font-weight: 600 !important;
+    color: #64748b !important;
+  }
+  html body.app-shell #khata-directory-view .khata-dir-stats-grid .khata-stat-val {
+    font-family: 'Inter', 'Segoe UI', Calibri, sans-serif !important;
+    font-size: 24px !important;
+    font-weight: 800 !important;
+    color: #0f172a !important;
+    letter-spacing: -0.02em;
+  }
+  html body.app-shell #khata-directory-view .khata-dir-stats-grid .khata-stat-box.count {
+    background: #ffffff !important;
+    border: 1px solid #e2e8f0 !important;
+  }
+  html body.app-shell #khata-directory-view .khata-dir-stats-grid .khata-stat-box.count .khata-stat-watermark { color: #64748b; }
+
+  html body.app-shell #khata-directory-view .khata-dir-stats-grid .khata-stat-box.banam {
+    background: #fef2f2 !important;
+    border: 1px solid #fee2e2 !important;
+  }
+  html body.app-shell #khata-directory-view .khata-dir-stats-grid .khata-stat-box.banam .khata-stat-watermark { color: #dc2626; }
+  html body.app-shell #khata-directory-view .khata-dir-stats-grid .khata-stat-box.banam .khata-stat-val { color: #991b1b !important; }
+
+  html body.app-shell #khata-directory-view .khata-dir-stats-grid .khata-stat-box.jama {
+    background: #f0fdf4 !important;
+    border: 1px solid #dcfce7 !important;
+  }
+  html body.app-shell #khata-directory-view .khata-dir-stats-grid .khata-stat-box.jama .khata-stat-watermark { color: #16a34a; }
+  html body.app-shell #khata-directory-view .khata-dir-stats-grid .khata-stat-box.jama .khata-stat-val { color: #166534 !important; }
+
+  html body.app-shell #khata-directory-view .khata-dir-stats-grid .khata-stat-box.balance {
+    background: #f0f9ff !important;
+    border: 1px solid #e0f2fe !important;
+  }
+  html body.app-shell #khata-directory-view .khata-dir-stats-grid .khata-stat-box.balance .khata-stat-watermark { color: #0284c7; }
+  html body.app-shell #khata-directory-view .khata-dir-stats-grid .khata-stat-box.balance .khata-stat-val { color: #0c4a6e !important; }
+  html body.app-shell #khata-directory-view .khata-dir-stats-grid .khata-stat-box.balance.is-jama {
+    background: #ecfdf5 !important;
+    border: 1px solid #d1fae5 !important;
+  }
+  html body.app-shell #khata-directory-view .khata-dir-stats-grid .khata-stat-box.balance.is-jama .khata-stat-val { color: #065f46 !important; }
+  html body.app-shell #khata-directory-view .khata-dir-stats-grid .khata-stat-box.balance.is-banam {
+    background: #fef2f2 !important;
+    border: 1px solid #fee2e2 !important;
+  }
+  html body.app-shell #khata-directory-view .khata-dir-stats-grid .khata-stat-box.balance.is-banam .khata-stat-val { color: #991b1b !important; }
+
+  /* 4. Segmented Control Filter Tabs */
+  html body.app-shell #khata-directory-view .khata-dir-tabs-bar {
+    background: #ffffff !important;
+    border-bottom: 1px solid #e2e8f0 !important;
+    padding: 10px 20px !important;
+  }
+  html body.app-shell #khata-directory-view .khata-dir-tabs-group {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 2px !important;
+    padding: 4px !important;
+    border-radius: 10px !important;
+    background: #f1f5f9 !important;
+    border: 1px solid #e2e8f0 !important;
+  }
+  html body.app-shell #khata-directory-view .khata-dir-tabs-group .khata-dir-tab {
+    background: transparent !important;
+    background-image: none !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    border-radius: 7px !important;
+    padding: 6px 12px !important;
+    min-height: 32px !important;
+    height: 32px !important;
+    color: #64748b !important;
+    font-size: 12.5px !important;
+    font-weight: 600 !important;
+    transition: all 0.15s ease !important;
+  }
+  html body.app-shell #khata-directory-view .khata-dir-tabs-group .khata-dir-tab:hover:not(.active) {
+    color: #1e293b !important;
+    background: rgba(255, 255, 255, 0.55) !important;
+  }
+  html body.app-shell #khata-directory-view .khata-dir-tabs-group .khata-dir-tab.active {
+    background: #ffffff !important;
+    background-image: none !important;
+    color: #0f172a !important;
+    font-weight: 700 !important;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1), 0 1px 2px rgba(15, 23, 42, 0.06) !important;
+  }
+  html body.app-shell #khata-directory-view .khata-dir-tabs-group .tab-badge {
+    min-width: 19px !important;
+    height: 19px !important;
+    padding: 0 5px !important;
+    border-radius: 999px !important;
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    background: #e2e8f0 !important;
+    color: #475569 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+  html body.app-shell #khata-directory-view .khata-dir-tabs-group .khata-dir-tab.active .tab-badge {
+    background: #0ea5e9 !important;
+    color: #ffffff !important;
+  }
+  html body.app-shell #khata-directory-view .khata-sort-select {
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 8px !important;
+    background: #ffffff !important;
+    color: #334155 !important;
+    font-size: 12.5px !important;
+  }
+
+  /* 5. Dense Clean Data Table + RTL Alignment + Ghost Eye Action Button */
+  html body.app-shell #khata-directory-view .khata-dir-table-wrap {
+    background: #ffffff !important;
+  }
+  html body.app-shell #khata-directory-view .khata-dir-table th {
+    background: #f8fafc !important;
+    color: #475569 !important;
+    font-size: 12.5px !important;
+    font-weight: 700 !important;
+    padding: 10px 14px !important;
+    border-bottom: 1px solid #e2e8f0 !important;
+    border-inline: 0 !important;
+  }
+  html body.app-shell #khata-directory-view .khata-dir-table td {
+    padding: 9px 14px !important;
+    height: auto !important;
+    border-bottom: 1px solid #f1f5f9 !important;
+    border-inline: 0 !important;
+    color: #1e293b !important;
+    font-size: 14px !important;
+  }
+  html body.app-shell #khata-directory-view .khata-dir-table tbody tr:hover,
+  html body.app-shell #khata-directory-view .khata-dir-table tbody tr:hover > td {
+    background: #f8fafc !important;
+  }
+  html body.app-shell #khata-directory-view .khata-dir-table th:nth-child(2),
+  html body.app-shell #khata-directory-view .khata-dir-table td:nth-child(2),
+  html body.app-shell #khata-directory-view .khata-dir-table th.dir-th-name,
+  html body.app-shell #khata-directory-view .khata-dir-table td.dir-td-name {
+    text-align: right !important;
+  }
+  html body.app-shell #khata-directory-view .khata-dir-table th.dir-th-bal,
+  html body.app-shell #khata-directory-view .khata-dir-table td.dir-td-bal {
+    text-align: right !important;
+    font-variant-numeric: tabular-nums !important;
+  }
+  html body.app-shell #khata-directory-view .khata-dir-table .dir-bal-amt {
+    font-family: 'Inter', 'Segoe UI', Calibri, sans-serif !important;
+    font-variant-numeric: tabular-nums !important;
+    font-weight: 700 !important;
+  }
+  html body.app-shell #khata-directory-view .btn-open-khata.btn-open-khata-icon {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 32px !important;
+    min-width: 32px !important;
+    height: 32px !important;
+    min-height: 32px !important;
+    padding: 0 !important;
+    border-radius: 8px !important;
+    background: transparent !important;
+    border: 1px solid transparent !important;
+    color: #475569 !important;
+    box-shadow: none !important;
+    cursor: pointer !important;
+    transition: all 0.14s ease !important;
+  }
+  html body.app-shell #khata-directory-view .btn-open-khata.btn-open-khata-icon:hover {
+    background: #f1f5f9 !important;
+    border-color: #e2e8f0 !important;
+    color: #0ea5e9 !important;
+  }
+
+  /* 6. Bottom Footer / Total Bar */
+  html body.app-shell #khata-directory-view .khata-dir-tfoot tr,
+  html body.app-shell #khata-directory-view .khata-dir-tfoot td {
+    background: #f8fafc !important;
+    border-top: 2px solid #e2e8f0 !important;
+    padding: 11px 14px !important;
+    font-weight: 800 !important;
+    color: #0f172a !important;
+  }
+  html body.app-shell #khata-directory-view .khata-dir-footer-bar {
+    background: #ffffff !important;
+    border-top: 1px solid #f1f5f9 !important;
+    color: #64748b !important;
+  }
+
+  /* Dark Mode Parity for Refactored Customer Khata Directory */
+  html[data-theme="dark"] body.app-shell #khata-directory-view {
+    background: #0b1410 !important;
+    border-color: rgba(52, 211, 153, 0.2) !important;
+  }
+  html[data-theme="dark"] body.app-shell #khata-directory-view .khata-dir-header-card,
+  html[data-theme="dark"] body.app-shell #khata-directory-view .khata-dir-tabs-bar,
+  html[data-theme="dark"] body.app-shell #khata-directory-view .khata-dir-table-wrap,
+  html[data-theme="dark"] body.app-shell #khata-directory-view .khata-dir-footer-bar {
+    background: #0f1c16 !important;
+    border-color: rgba(52, 211, 153, 0.18) !important;
+  }
+  html[data-theme="dark"] body.app-shell #khata-directory-view .khata-dir-title,
+  html[data-theme="dark"] body.app-shell #khata-directory-view h1 { color: #f0fdf4 !important; }
+  html[data-theme="dark"] body.app-shell #khata-directory-view .khata-dir-subtitle { color: #94b8a6 !important; }
+  html[data-theme="dark"] body.app-shell #khata-directory-view .khata-dir-search-input {
+    background: #0b1510 !important;
+    border-color: rgba(52, 211, 153, 0.25) !important;
+    color: #ecfdf5 !important;
+  }
+  html[data-theme="dark"] body.app-shell #khata-directory-view #btn-khata-dir-print {
+    background: transparent !important;
+    color: #93c5fd !important;
+    border-color: rgba(147, 197, 253, 0.35) !important;
+  }
+  html[data-theme="dark"] body.app-shell #khata-directory-view #btn-khata-dir-excel {
+    background: transparent !important;
+    color: #6ee7b7 !important;
+    border-color: rgba(110, 231, 183, 0.35) !important;
+  }
+  html[data-theme="dark"] body.app-shell #khata-directory-view .khata-dir-stats-grid {
+    background: #0b1410 !important;
+    border-bottom-color: rgba(52, 211, 153, 0.18) !important;
+  }
+  html[data-theme="dark"] body.app-shell #khata-directory-view .khata-dir-stats-grid .khata-stat-label { color: #94b8a6 !important; }
+  html[data-theme="dark"] body.app-shell #khata-directory-view .khata-dir-stats-grid .khata-stat-val { color: #f0fdf4 !important; }
+  html[data-theme="dark"] body.app-shell #khata-directory-view .khata-dir-stats-grid .khata-stat-box.count {
+    background: #13231b !important;
+    border-color: rgba(52, 211, 153, 0.2) !important;
+  }
+  html[data-theme="dark"] body.app-shell #khata-directory-view .khata-dir-stats-grid .khata-stat-box.banam {
+    background: #27151a !important;
+    border-color: rgba(251, 113, 133, 0.28) !important;
+  }
+  html[data-theme="dark"] body.app-shell #khata-directory-view .khata-dir-stats-grid .khata-stat-box.banam .khata-stat-val { color: #fda4af !important; }
+  html[data-theme="dark"] body.app-shell #khata-directory-view .khata-dir-stats-grid .khata-stat-box.jama {
+    background: #10281e !important;
+    border-color: rgba(52, 211, 153, 0.28) !important;
+  }
+  html[data-theme="dark"] body.app-shell #khata-directory-view .khata-dir-stats-grid .khata-stat-box.jama .khata-stat-val { color: #6ee7b7 !important; }
+  html[data-theme="dark"] body.app-shell #khata-directory-view .khata-dir-stats-grid .khata-stat-box.balance {
+    background: #102433 !important;
+    border-color: rgba(56, 189, 248, 0.28) !important;
+  }
+  html[data-theme="dark"] body.app-shell #khata-directory-view .khata-dir-stats-grid .khata-stat-box.balance .khata-stat-val { color: #7dd3fc !important; }
+  html[data-theme="dark"] body.app-shell #khata-directory-view .khata-dir-tabs-group {
+    background: #0a140f !important;
+    border-color: rgba(52, 211, 153, 0.22) !important;
+  }
+  html[data-theme="dark"] body.app-shell #khata-directory-view .khata-dir-tabs-group .khata-dir-tab { color: #8fb8a3 !important; }
+  html[data-theme="dark"] body.app-shell #khata-directory-view .khata-dir-tabs-group .khata-dir-tab.active {
+    background: #163024 !important;
+    color: #f0fdf4 !important;
+  }
+  html[data-theme="dark"] body.app-shell #khata-directory-view .khata-dir-table th {
+    background: #13251c !important;
+    color: #9bcbb2 !important;
+    border-bottom-color: rgba(52, 211, 153, 0.22) !important;
+  }
+  html[data-theme="dark"] body.app-shell #khata-directory-view .khata-dir-table td {
+    border-bottom-color: rgba(52, 211, 153, 0.1) !important;
+    color: #e6f6ee !important;
+  }
+  html[data-theme="dark"] body.app-shell #khata-directory-view .khata-dir-table tbody tr:hover,
+  html[data-theme="dark"] body.app-shell #khata-directory-view .khata-dir-table tbody tr:hover > td {
+    background: #142b20 !important;
+  }
+  html[data-theme="dark"] body.app-shell #khata-directory-view .btn-open-khata.btn-open-khata-icon {
+    color: #9bcbb2 !important;
+  }
+  html[data-theme="dark"] body.app-shell #khata-directory-view .btn-open-khata.btn-open-khata-icon:hover {
+    background: rgba(52, 211, 153, 0.14) !important;
+    border-color: rgba(52, 211, 153, 0.3) !important;
+    color: #6ee7b7 !important;
+  }
+  html[data-theme="dark"] body.app-shell #khata-directory-view .khata-dir-tfoot tr,
+  html[data-theme="dark"] body.app-shell #khata-directory-view .khata-dir-tfoot td {
+    background: #12251c !important;
+    border-top-color: rgba(52, 211, 153, 0.28) !important;
+    color: #f0fdf4 !important;
+  }
+
+  /* Customers Khata Entry Table: Minimalist Borderless Edit & Delete Icon Pair */
+  html body.app-shell .khata-table col.col-delete {
+    width: 84px !important;
+    min-width: 84px !important;
+  }
+  html body.app-shell .khata-table th.th-delete {
+    text-align: left !important;
+    padding-inline: 10px !important;
+  }
+  html body.app-shell .khata-table td.td-delete {
+    padding: 0 8px !important;
+    text-align: left !important;
+    vertical-align: middle !important;
+  }
+  html body.app-shell .khata-row-actions {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    gap: 6px !important;
+    width: 100% !important;
+  }
+  html body.app-shell .khata-table td.td-delete button:is(.btn-khata-row-edit, .btn-delete-row):not(#toggle-pwd-btn) {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 26px !important;
+    min-width: 26px !important;
+    height: 26px !important;
+    min-height: 26px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border-radius: 6px !important;
+    background: transparent !important;
+    background-image: none !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    outline: none !important;
+    cursor: pointer !important;
+    transition: background-color 0.14s ease, transform 0.14s ease, color 0.14s ease !important;
+  }
+  html body.app-shell .khata-table td.td-delete button:is(.btn-khata-row-edit, .btn-delete-row)[hidden] {
+    display: none !important;
+  }
+  html body.app-shell .khata-table td.td-delete button.btn-khata-row-edit {
+    color: #0d9488 !important;
+  }
+  html body.app-shell .khata-table td.td-delete button.btn-khata-row-edit:hover {
+    background: rgba(13, 148, 136, 0.12) !important;
+    color: #0f766e !important;
+    transform: scale(1.1) !important;
+  }
+  html body.app-shell .khata-table td.td-delete button.btn-khata-row-edit.is-editing {
+    background: rgba(16, 185, 129, 0.16) !important;
+    color: #059669 !important;
+  }
+  html body.app-shell .khata-table td.td-delete button.btn-delete-row {
+    color: #e11d48 !important;
+  }
+  html body.app-shell .khata-table td.td-delete button.btn-delete-row:hover {
+    background: rgba(225, 29, 72, 0.12) !important;
+    color: #be123c !important;
+    transform: scale(1.1) !important;
+  }
+  html[data-theme="dark"] body.app-shell .khata-table td.td-delete button.btn-khata-row-edit {
+    color: #2dd4bf !important;
+  }
+  html[data-theme="dark"] body.app-shell .khata-table td.td-delete button.btn-khata-row-edit.is-editing {
+    background: rgba(52, 211, 153, 0.2) !important;
+    color: #6ee7b7 !important;
+  }
+  html[data-theme="dark"] body.app-shell .khata-table td.td-delete button.btn-delete-row {
+    color: #fb7185 !important;
+  }
+
+  /* Compact Zero-Scroll New Customer Modal (#new-khata-dialog) */
+  html body.app-shell dialog#new-khata-dialog.khata-modal {
+    width: min(650px, 94vw) !important;
+    max-height: 92vh !important;
+    border-radius: 14px !important;
+  }
+  html body.app-shell #new-khata-dialog .khata-modal-header {
+    padding: 13px 18px !important;
+  }
+  html body.app-shell #new-khata-dialog .khata-modal-form {
+    padding: 14px 18px 16px !important;
+    overflow: visible !important;
+  }
+  html body.app-shell #new-khata-dialog .khata-form-grid {
+    gap: 11px 14px !important;
+  }
+  html body.app-shell #new-khata-dialog .khata-input-wrapper {
+    height: 38px !important;
+    min-height: 38px !important;
+    border-radius: 8px !important;
+  }
+  html body.app-shell #new-khata-dialog .khata-balance-setup-card.is-compact-row {
+    padding: 10px 12px !important;
+    border-radius: 10px !important;
+  }
+  html body.app-shell #new-khata-dialog .khata-compact-fin-grid {
+    display: grid !important;
+    grid-template-columns: 1.1fr 0.95fr 1.1fr !important;
+    gap: 10px !important;
+    align-items: end !important;
+  }
+  html body.app-shell #new-khata-dialog .khata-modal-actions {
+    padding-top: 12px !important;
+    margin-top: 10px !important;
+  }
+  html body.app-shell #new-khata-dialog .khata-modal-actions button {
+    height: 38px !important;
+    min-height: 38px !important;
+    border-radius: 8px !important;
+  }
+}
+
+@media print {
+  .khata-table {
+    border-collapse: collapse !important;
+    border: 1.25px solid #1f2937 !important;
+  }
+  .khata-table thead th:not(.no-print) {
+    border: 1px solid #374151 !important;
+    border-style: solid !important;
+    border-bottom: 1.5px solid #174233 !important;
+    position: static !important;
+    transform: none !important;
+  }
+  .khata-table tbody tr:not(.khata-draft) > td:not(.no-print) {
+    border: 1px solid #4b5563 !important;
+    border-style: solid !important;
+    position: static !important;
+    transform: none !important;
+  }
+  .khata-table tfoot tr.khata-totals-gap > td {
+    border-left: none !important;
+    border-right: none !important;
+    border-top: 1px solid #374151 !important;
+    border-bottom: 1.5px solid #174233 !important;
+  }
+  .khata-table tfoot tr.khata-totals-row > th,
+  .khata-table tfoot tr.khata-totals-row > td:not(.no-print) {
+    border: 1px solid #374151 !important;
+    border-style: solid !important;
+    border-top: 1.5px solid #174233 !important;
+    border-bottom: 1.5px solid #174233 !important;
+    position: static !important;
+    transform: none !important;
+  }
+  .khata-table thead th,
+  .khata-table td.td-serial,
+  .khata-table td.khata-opening-date,
+  .khata-table td.khata-opening-detail,
+  .khata-table .khata-print-val,
+  .khata-table .khata-bal-amount,
+  .khata-table tfoot th,
+  .khata-table tfoot td {
+    font-size: var(--khata-font, 15px) !important;
+  }
+  .khata-entry-tools-bar,
+  .khata-font-control,
+  .btn-khata-whatsapp,
+  .btn-khata-row-edit,
+  .btn-dir-wa,
+  .khata-last-activity-badge,
+  .khata-dir-limit-badge,
+  .khata-credit-alert-badge {
+    display: none !important;
   }
 }
 
