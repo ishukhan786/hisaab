@@ -7800,7 +7800,7 @@ html[data-theme="dark"] .party-date-dialog .btn-party-reset:hover {
   html body.app-shell .journal-table .journal-balance,
   html body.app-shell .journal-table .bal-num,
   html body.app-shell .journal-table tfoot td {
-    font-size: var(--journal-font, var(--entry-font, 16px)) !important;
+    font-size: var(--entry-font, 16px) !important;
     font-weight: 700 !important;
   }
 
@@ -12036,7 +12036,7 @@ html[data-theme="dark"] .party-date-dialog .btn-party-reset:hover {
     color: #134e3a !important;
     text-align: right !important;
     padding: 4px 14px !important;
-    font-size: var(--journal-font, 16px) !important;
+    font-size: 13.5px !important;
   }
   html[data-theme="dark"] body.app-shell .journal-table tbody.journal-opening-tbody tr.journal-opening-row,
   html[data-theme="dark"] body.app-shell .journal-table tbody.journal-opening-tbody tr.journal-opening-row > td {
@@ -12133,34 +12133,6 @@ html[data-theme="dark"] .party-date-dialog .btn-party-reset:hover {
     border-color: rgba(251, 191, 36, 0.36) !important;
   }
   html[data-theme="dark"] body.app-shell .cash-summary-grid .cash-item:nth-child(6) > span { color: #fde68a !important; }
-
-  /* Roznamcha Unified Font Size & Uniform Numeric Font Family Across Entire Table */
-  html body.app-shell .journal-table thead th,
-  html body.app-shell .journal-table td.journal-serial,
-  html body.app-shell .journal-table td.journal-opening-detail,
-  html body.app-shell .journal-table td textarea,
-  html body.app-shell .journal-table td input,
-  html body.app-shell .journal-table .journal-balance,
-  html body.app-shell .journal-table .bal-num,
-  html body.app-shell .journal-table tfoot th,
-  html body.app-shell .journal-table tfoot td {
-    font-size: var(--journal-font, 16px) !important;
-    font-weight: 700 !important;
-  }
-  html body.app-shell .journal-table td.journal-serial,
-  html body.app-shell .journal-table td input,
-  html body.app-shell .journal-table .journal-money,
-  html body.app-shell .journal-table .journal-balance,
-  html body.app-shell .journal-table .bal-num,
-  html body.app-shell .journal-table tfoot td {
-    font-family: Calibri, 'Segoe UI', Arial, sans-serif !important;
-    font-variant-numeric: lining-nums tabular-nums !important;
-  }
-  html body.app-shell .journal-table .bal-tag,
-  html body.app-shell #journal-closing .bal-tag {
-    font-size: calc(var(--journal-font, 16px) * 0.82) !important;
-    font-weight: 700 !important;
-  }
 
   /* Andraj Register: Minimalist Borderless Transfer / Edit / Delete Icon Trio (Left-aligned, Equal Spacing) */
   html body.app-shell #register-page .paper th.col-receipt {
@@ -12509,23 +12481,47 @@ html[data-theme="dark"] .party-date-dialog .btn-party-reset:hover {
     color: #ffffff !important;
     border-color: #10b981 !important;
   }
+  html[data-theme="dark"] body.app-shell #register-page .paper-head .head-party,
   html[data-theme="dark"] body.app-shell #register-page .head-party {
     background: #132a1f !important;
-    border-color: rgba(52, 211, 153, 0.3) !important;
-    color: #a7f3d0 !important;
+    border-color: rgba(52, 211, 153, 0.34) !important;
+    color: #ecfdf5 !important;
   }
+  html[data-theme="dark"] body.app-shell #register-page .paper-head .head-party .party-label,
+  html[data-theme="dark"] body.app-shell #register-page .paper-head .head-party #branch-heading,
+  html[data-theme="dark"] body.app-shell #register-page .paper-head .head-party .party-inline-serial label,
   html[data-theme="dark"] body.app-shell #register-page .head-party * {
-    color: #a7f3d0 !important;
+    color: #ecfdf5 !important;
+    text-shadow: none !important;
   }
+  html[data-theme="dark"] body.app-shell #register-page .paper-head .head-party .party-inline-serial #start-serial,
   html[data-theme="dark"] body.app-shell #register-page .head-party input {
     background: #0b1610 !important;
-    border-color: rgba(52, 211, 153, 0.3) !important;
+    border-color: rgba(52, 211, 153, 0.36) !important;
     color: #f0fdf4 !important;
+  }
+  html[data-theme="dark"] body.app-shell #register-audit-panel input {
+    background: #0b1610 !important;
+    border-color: rgba(52, 211, 153, 0.32) !important;
+    color: #f0fdf4 !important;
+  }
+  html[data-theme="dark"] body.app-shell #register-audit-panel .audit-metric-chip,
+  html[data-theme="dark"] body.app-shell #register-audit-panel .audit-chip-label {
+    color: #d1fae5 !important;
+  }
+  html[data-theme="dark"] body.app-shell #register-page #rows td :is(input, textarea):focus {
+    background: #142d21 !important;
+    color: #ffffff !important;
+    box-shadow: inset 0 0 0 1.5px #34d399 !important;
+  }
+  html[data-theme="dark"] body.app-shell .search-wrap {
+    background: #0c1812 !important;
+    border-color: rgba(52, 211, 153, 0.28) !important;
   }
   html[data-theme="dark"] body.app-shell #register-page .paper thead th {
     background: #13251c !important;
-    color: #9bcbb2 !important;
-    border-color: rgba(52, 211, 153, 0.2) !important;
+    color: #d1fae5 !important;
+    border-color: rgba(52, 211, 153, 0.22) !important;
   }
   html[data-theme="dark"] body.app-shell #register-page #rows > tr > td {
     border-color: rgba(52, 211, 153, 0.16) !important;
@@ -12550,30 +12546,6 @@ html[data-theme="dark"] .party-date-dialog .btn-party-reset:hover {
 }
 
 @media print {
-  .journal-table thead th,
-  .journal-table td.journal-serial,
-  .journal-table td.journal-opening-detail,
-  .journal-table .journal-print-value,
-  .journal-table .journal-balance,
-  .journal-table .bal-num,
-  .journal-table tfoot th,
-  .journal-table tfoot td {
-    font-size: var(--journal-font, 16px) !important;
-    font-weight: 700 !important;
-  }
-  .journal-table td.journal-serial,
-  .journal-table .journal-money,
-  .journal-table .journal-balance,
-  .journal-table .bal-num,
-  .journal-table tfoot td {
-    font-family: Calibri, 'Segoe UI', Arial, sans-serif !important;
-    font-variant-numeric: lining-nums tabular-nums !important;
-  }
-  .journal-table .bal-tag,
-  #journal-closing .bal-tag {
-    font-size: calc(var(--journal-font, 16px) * 0.82) !important;
-    font-weight: 700 !important;
-  }
   .cash-summary-heading,
   .cash-summary-grid .cash-item {
     -webkit-print-color-adjust: exact !important;

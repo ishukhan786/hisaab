@@ -58,7 +58,7 @@ html[data-theme="dark"] .journal-table td.journal-actions-td .journal-delete{col
 .journal-table td.journal-serial{font-family:Arial,sans-serif;font-size:14px;font-weight:700;color:#5a7363;text-align:center;background:#f5f8f3;user-select:none;white-space:nowrap}
 .journal-table tr:hover td.journal-serial{background:#e8f1e9;color:#17634c}
 .journal-draft td.journal-serial{color:#17634c;font-size:14px;background:#f8fbf5}
-.journal-table td input,.journal-table td textarea{font-size:var(--journal-font,var(--entry-font,16px));padding:6px 12px;line-height:2.6;min-height:50.4px}
+.journal-table td input,.journal-table td textarea{font-size:var(--entry-font);padding:6px 12px;line-height:2.6;min-height:50.4px}
 .journal-table td textarea{field-sizing:content;resize:none;text-align:right;padding-inline-end:12px;white-space:pre-wrap;overflow-wrap:anywhere}
 .journal-table td input{font-family:Arial,sans-serif;direction:ltr;text-align:center}
 .journal-table td input[data-journal="debit"],.journal-table td input[data-journal="credit"]{font-family:Calibri,'Segoe UI',Arial,sans-serif;font-weight:700}
@@ -78,8 +78,8 @@ html[data-theme="dark"] .journal-table td.journal-actions-td .journal-delete{col
   .journal-table thead th{position:sticky;top:0;z-index:3;box-shadow:0 2px 6px rgba(15,58,41,.08)}
   .journal-table tbody tr:focus-within td.journal-serial{background:#d7efe2!important;color:#0f5138!important;box-shadow:inset -4px 0 0 #10b981!important}
   html[data-theme="dark"] .journal-table tbody tr:focus-within td.journal-serial{background:#183a2b!important;color:#6ee7b7!important;box-shadow:inset -4px 0 0 #34d399!important}
-  .journal-description{position:relative!important;display:flex!important;align-items:center!important;gap:8px;padding:6px 8px!important;vertical-align:middle!important;direction:ltr}
-  .journal-description textarea{order:2;flex:1 1 auto;width:auto!important;min-width:0}
+  .journal-description{position:relative!important;display:table-cell!important;padding:4px 8px!important;vertical-align:middle!important;direction:rtl!important;text-align:right!important}
+  .journal-description textarea{width:100%!important;min-width:0;direction:rtl!important;text-align:right!important}
   .journal-delete{order:1;position:static!important;z-index:5;transform:none!important;flex:0 0 26px;font:18px Arial,sans-serif!important;width:26px!important;min-width:26px!important;height:26px!important;min-height:26px!important;padding:0!important;background:rgba(248,252,249,.92)!important;border:1px solid #b7d4c1!important;border-radius:7px!important;color:#b94a52!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;cursor:pointer;opacity:0.9;visibility:visible;transition:all .16s ease!important;box-shadow:0 2px 5px rgba(16,56,41,.16)!important}
   .journal-table tr:hover .journal-delete,.journal-table tr:focus-within .journal-delete{opacity:0.85}
   .journal-delete:hover{opacity:1!important;color:#ef4444!important;background:rgba(239,68,68,0.12)!important;border-color:rgba(239,68,68,0.3)!important;transform:scale(1.1)!important}
@@ -105,21 +105,21 @@ html[data-theme="dark"] .journal-table td.journal-actions-td .journal-delete{col
   .journal-heading p,.journal-heading #journal-date-print,.journal-tools{display:none!important}
   .journal-opening-line{padding:8px;border:1px solid #99aa9a;margin-bottom:8px}
   .journal-opening-row td{background:#f3f7f4!important;color:#000!important}
-  .journal-opening-row td.journal-opening-detail{text-align:right!important;padding:2px 8px!important;font-size:var(--journal-font,var(--entry-font,16px))!important;font-weight:700!important;color:#000!important;line-height:1.45!important}
-  .journal-opening-row #journal-opening{font-size:var(--journal-font,var(--entry-font,16px))!important;font-weight:700!important}
+  .journal-opening-row td.journal-opening-detail{text-align:right!important;padding:2px 8px!important;font-size:var(--entry-font)!important;font-weight:700!important;color:#000!important;line-height:1.45!important}
+  .journal-opening-row #journal-opening{font-size:var(--entry-font)!important;font-weight:700!important}
   .journal-table-wrap{overflow:visible}
   .journal-table{min-width:0;width:100%}
   .journal-table thead{display:table-header-group}
   .journal-table th,.journal-table td{border-color:#99aa9a}
   .journal-table input,.journal-table textarea,.journal-draft,.journal-delete,button.journal-delete{display:none!important;visibility:hidden!important}
-  .journal-print-value{display:block;white-space:pre-wrap;overflow-wrap:anywhere;padding:2px 6px;line-height:1.6;font-size:var(--journal-font,var(--entry-font,16px));font-weight:700!important;color:#000!important}
+  .journal-print-value{display:block;white-space:pre-wrap;overflow-wrap:anywhere;padding:2px 6px;line-height:1.6;font-size:var(--entry-font);font-weight:700!important;color:#000!important}
   .journal-money{font-family:Calibri,'Segoe UI',Arial,sans-serif;font-weight:700!important;direction:ltr;text-align:center}
   .journal-table th,.journal-table td,.journal-table tfoot th,.journal-table tfoot td{font-weight:700!important}
   .journal-table tr{break-inside:avoid}
   .journal-table tfoot{display:table-row-group}
 }
 /* Compact printed rows */
-@media print{.journal-table thead tr,.journal-table thead th,.journal-table th{height:1.30cm!important;min-height:1.30cm!important;max-height:1.30cm!important;line-height:1.8!important;padding:4px 6px!important;font-size:var(--journal-font,var(--entry-font,16px));font-weight:700!important}.journal-table thead th{background:#edf1eb}.journal-table tfoot tr,.journal-table tfoot th,.journal-table tfoot td{height:1.30cm!important;min-height:1.30cm!important;max-height:1.30cm!important;line-height:1.8!important;padding:4px 6px!important;background:#e4eee2;font-size:var(--journal-font,var(--entry-font,16px));font-weight:700!important;vertical-align:middle!important}.journal-table tbody tr,.journal-table tbody td{height:1cm!important;min-height:1cm!important;padding-top:0!important;padding-bottom:0!important;vertical-align:middle!important;font-weight:700!important}.journal-print-value{padding:2px 6px!important;line-height:1.45!important;font-size:var(--journal-font,var(--entry-font,16px));font-weight:700!important}.journal-table td.journal-serial,.journal-table .journal-balance,.journal-table tfoot td{padding-top:0;padding-bottom:0;font-size:var(--journal-font,var(--entry-font,16px));font-weight:700!important}.journal-print-value.journal-money{padding:2px 6px!important;line-height:1.45!important;font-weight:700!important}.journal-table .journal-balance{padding:2px 6px;line-height:1.45!important}.journal-table th.journal-serial-th{background:#edf1eb;color:inherit;font-size:var(--journal-font,var(--entry-font,16px));font-family:inherit;font-weight:700!important}.journal-table td.journal-serial{background:#fff!important;color:#000;font-size:var(--journal-font,var(--entry-font,16px));font-family:Arial,sans-serif;font-weight:700!important;text-align:center;padding:0 4px!important;line-height:1.45!important}}
+@media print{.journal-table thead tr,.journal-table thead th,.journal-table th{height:1.30cm!important;min-height:1.30cm!important;max-height:1.30cm!important;line-height:1.8!important;padding:4px 6px!important;font-size:var(--entry-font);font-weight:700!important}.journal-table thead th{background:#edf1eb}.journal-table tfoot tr,.journal-table tfoot th,.journal-table tfoot td{height:1.30cm!important;min-height:1.30cm!important;max-height:1.30cm!important;line-height:1.8!important;padding:4px 6px!important;background:#e4eee2;font-weight:700!important;vertical-align:middle!important}.journal-table tbody tr,.journal-table tbody td{height:1cm!important;min-height:1cm!important;padding-top:0!important;padding-bottom:0!important;vertical-align:middle!important;font-weight:700!important}.journal-print-value{padding:2px 6px!important;line-height:1.45!important;font-size:var(--entry-font);font-weight:700!important}.journal-table td.journal-serial,.journal-table .journal-balance,.journal-table tfoot td{padding-top:0;padding-bottom:0;font-size:var(--entry-font);font-weight:700!important}.journal-print-value.journal-money{padding:2px 6px!important;line-height:1.45!important;font-weight:700!important}.journal-table .journal-balance{padding:2px 6px;line-height:1.45!important}.journal-table th.journal-serial-th{background:#edf1eb;color:inherit;font-size:var(--entry-font);font-family:inherit;font-weight:700!important}.journal-table td.journal-serial{background:#fff!important;color:#000;font-size:var(--entry-font);font-family:Arial,sans-serif;font-weight:700!important;text-align:center;padding:0 4px!important;line-height:1.45!important}}
 
 .cash-summary{margin:12px 16px 6px;padding:10px;background:#f3f8f5;border:1px solid #d2e3d9;border-radius:10px;break-inside:avoid}
 .cash-summary-heading{display:flex;flex-direction:column;align-items:center;gap:2px;margin-bottom:8px;text-align:center}
@@ -146,7 +146,7 @@ html[data-theme="dark"] .journal-table td.journal-actions-td .journal-delete{col
  .cash-item{justify-content:center;padding:3px 3px 4px;gap:1px;min-height:0;border:0;border-inline-end:1px solid #aaa;border-radius:0;background:#fff!important;text-align:center;box-sizing:border-box}
  .cash-item:last-child{border-inline-end:0}
  .cash-item>span,.cash-item>label{display:flex;align-items:center;justify-content:center;min-height:0;font-size:9.5px;line-height:1.55;padding:0;margin:0;color:#000;white-space:nowrap;box-sizing:border-box}
- .cash-item>strong,#cash-difference{display:flex;align-items:center;justify-content:center;min-height:0;font-size:calc(var(--journal-font, 16px) * 0.88);line-height:1.25;margin:0;color:#000!important;overflow-wrap:anywhere}
+ .cash-item>strong,#cash-difference{display:flex;align-items:center;justify-content:center;min-height:0;font-size:14px;line-height:1.25;margin:0;color:#000!important;overflow-wrap:anywhere}
  .cash-expected>span,.cash-count>label,.cash-result>span{font-weight:700}
  #journal-cash-count,#cash-summary-help{display:none!important}
  #cash-count-print{display:flex}
@@ -188,17 +188,6 @@ html[data-theme="dark"] .journal-table td.journal-actions-td .journal-delete{col
   .app-shell .journal-date-nav button {height:36px;min-height:36px;width:36px;min-width:36px;padding:0;border-radius:9px;background:#ffffff!important;border:1px solid #b8d2c2!important;color:#12523c!important;box-shadow:0 1px 3px rgba(0,0,0,0.05);transition:all .15s ease}
   .app-shell .journal-date-nav button:hover {background:#dff0e6!important;border-color:#34d399!important;color:#0a3f2d!important;transform:scale(1.05)}
   .app-shell .journal-date-nav input {height:36px;border:0;background:transparent;font:700 14px Arial,sans-serif;color:#134834;padding:2px 10px;outline:none;direction:ltr;text-align:center}
-  .app-shell .journal-font-control {display:inline-flex;align-items:center;gap:4px;background:#ebf4ee;border:1px solid #c2d8cb;border-radius:12px;padding:3px 6px}
-  .app-shell .journal-font-lbl {font-size:12px;font-weight:700;color:#285440;padding-inline:4px}
-  .app-shell .journal-font-control button {height:32px;min-height:32px;width:32px;min-width:32px;padding:0;border-radius:8px;background:#ffffff!important;border:1px solid #b8d2c2!important;color:#12523c!important;font:700 15px Arial,sans-serif;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:all .15s ease}
-  .app-shell .journal-font-control button:hover:not(:disabled) {background:#dff0e6!important;border-color:#34d399!important;color:#0a3f2d!important}
-  .app-shell .journal-font-control button:disabled {opacity:0.42;cursor:not-allowed}
-  .app-shell .journal-font-control output {min-width:26px;text-align:center;font:700 13.5px Calibri,'Segoe UI',Arial,sans-serif;color:#134834;font-variant-numeric:tabular-nums}
-  html[data-theme="dark"] .app-shell .journal-font-control {background:#13261d!important;border-color:rgba(52,211,153,0.28)!important}
-  html[data-theme="dark"] .app-shell .journal-font-lbl {color:#a7d9be!important}
-  html[data-theme="dark"] .app-shell .journal-font-control button {background:#1a3528!important;border-color:rgba(52,211,153,0.32)!important;color:#6ee7b7!important}
-  html[data-theme="dark"] .app-shell .journal-font-control button:hover:not(:disabled) {background:#214635!important;border-color:#34d399!important;color:#ecfdf5!important}
-  html[data-theme="dark"] .app-shell .journal-font-control output {color:#ecfdf5!important}
   .app-shell .journal-opening-line {padding:12px 24px;background:linear-gradient(90deg,#eef7f2 0%,#f7fbf8 100%);border-bottom:1px solid #d3e5da;display:flex;justify-content:space-between;align-items:center;font-size:14px;font-weight:700;color:#16513d}
   .app-shell .journal-table td#journal-opening {display:table-cell;border-radius:0;box-shadow:none}
   .app-shell .journal-table thead tr,.app-shell .journal-table thead th,.app-shell .journal-table th {font-family:Calibri,'Segoe UI',Arial,sans-serif;height:1.30cm!important;min-height:1.30cm!important;max-height:1.30cm!important;line-height:1.8;padding:4px 6px;background:#edf5ef;border-bottom:2px solid #bcd7c6;color:#1e4938;font-size:13.5px}
@@ -292,6 +281,10 @@ html .app-shell .journal-table :is(.journal-balance,#journal-closing) .bal-tag {
     text-align: right !important;
     height: 1cm !important;
     min-height: 1cm !important;
+  }
+  .journal-table td.journal-description .journal-print-value {
+    direction: rtl !important;
+    text-align: right !important;
   }
 }
 

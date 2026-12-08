@@ -6570,6 +6570,28 @@ html[data-theme="dark"] .khata-filter-badge {
     min-height: 38px !important;
     border-radius: 8px !important;
   }
+
+  /* Customers Khata App UI: Align Baqaya Amount Right & Jama/Banam Tag Left */
+  html body.app-shell .khata-table td.td-baqaya {
+    position: relative !important;
+    text-align: right !important;
+    padding-right: 12px !important;
+    padding-left: 96px !important;
+    vertical-align: middle !important;
+  }
+  html body.app-shell .khata-table td.td-baqaya .khata-screen-bal {
+    display: inline-block !important;
+    font-variant-numeric: tabular-nums !important;
+  }
+  html body.app-shell .khata-table td.td-baqaya .khata-screen-bal-tag {
+    position: absolute !important;
+    left: 8px !important;
+    right: auto !important;
+    top: 50% !important;
+    transform: translateY(-50%) !important;
+    margin: 0 !important;
+    white-space: nowrap !important;
+  }
 }
 
 @media print {
@@ -6584,11 +6606,20 @@ html[data-theme="dark"] .khata-filter-badge {
     position: static !important;
     transform: none !important;
   }
+  .khata-table tbody tr:not(.khata-draft) {
+    height: 0.80cm !important;
+    min-height: 0.80cm !important;
+  }
   .khata-table tbody tr:not(.khata-draft) > td:not(.no-print) {
     border: 1px solid #4b5563 !important;
     border-style: solid !important;
     position: static !important;
     transform: none !important;
+    height: 0.80cm !important;
+    min-height: 0.80cm !important;
+    padding-top: 2px !important;
+    padding-bottom: 2px !important;
+    line-height: 1.35 !important;
   }
   .khata-table tfoot tr.khata-totals-gap > td {
     border-left: none !important;
@@ -6596,24 +6627,45 @@ html[data-theme="dark"] .khata-filter-badge {
     border-top: 1px solid #374151 !important;
     border-bottom: 1.5px solid #174233 !important;
   }
+  .khata-table tfoot tr.khata-totals-row,
   .khata-table tfoot tr.khata-totals-row > th,
-  .khata-table tfoot tr.khata-totals-row > td:not(.no-print) {
-    border: 1px solid #374151 !important;
-    border-style: solid !important;
+  .khata-table tfoot tr.khata-totals-row > td:not(.no-print),
+  .khata-table tfoot tr.khata-totals-row > th:first-child,
+  .khata-table tfoot tr.khata-totals-row > td#khata-foot-baqaya {
+    background: #eef5f0 !important;
+    background-color: #eef5f0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    border: 1.25px solid #374151 !important;
+    border-left: 1.25px solid #374151 !important;
+    border-right: 1.25px solid #374151 !important;
     border-top: 1.5px solid #174233 !important;
     border-bottom: 1.5px solid #174233 !important;
+    border-style: solid !important;
     position: static !important;
     transform: none !important;
   }
-  .khata-table thead th,
-  .khata-table td.td-serial,
+  .khata-table thead th:not(.no-print),
+  .khata-table tbody tr > td:not(.no-print),
+  .khata-table tbody tr > td .khata-print-val,
+  .khata-table tbody tr > td .khata-bal-amount,
   .khata-table td.khata-opening-date,
   .khata-table td.khata-opening-detail,
-  .khata-table .khata-print-val,
-  .khata-table .khata-bal-amount,
   .khata-table tfoot th,
-  .khata-table tfoot td {
-    font-size: var(--khata-font, 15px) !important;
+  .khata-table tfoot td:not(.no-print),
+  .khata-table tfoot td .khata-bal-amount {
+    font-size: calc(var(--khata-font, 15px) * 0.84) !important;
+  }
+  .khata-table td.khata-opening-date {
+    white-space: nowrap !important;
+  }
+  .khata-table td.khata-opening-detail {
+    text-align: right !important;
+    padding: 6px 8px !important;
+  }
+  .khata-table .khata-bal-side {
+    font-family: Calibri, 'Segoe UI', Arial, sans-serif !important;
+    font-weight: 700 !important;
   }
   .khata-entry-tools-bar,
   .khata-font-control,

@@ -375,32 +375,6 @@
       }
     });
     $('journal-excel')?.addEventListener('click', () => exportExcel());
-    let journalFontSize = (() => {
-      try {
-        const saved = Number.parseInt(localStorage.getItem('hisaab-journal-font') || '', 10);
-        return Number.isInteger(saved) ? Math.max(10, Math.min(24, saved)) : 16;
-      } catch { return 16; }
-    })();
-    function applyJournalFont() {
-      document.documentElement.style.setProperty('--journal-font', journalFontSize + 'px');
-      const out = $('journal-font-size');
-      if (out) out.textContent = String(journalFontSize);
-      const dec = $('journal-font-smaller');
-      const inc = $('journal-font-larger');
-      if (dec) dec.disabled = journalFontSize <= 10;
-      if (inc) inc.disabled = journalFontSize >= 24;
-    }
-    $('journal-font-smaller')?.addEventListener('click', () => {
-      journalFontSize = Math.max(10, journalFontSize - 1);
-      try { localStorage.setItem('hisaab-journal-font', String(journalFontSize)); } catch {}
-      applyJournalFont();
-    });
-    $('journal-font-larger')?.addEventListener('click', () => {
-      journalFontSize = Math.min(24, journalFontSize + 1);
-      try { localStorage.setItem('hisaab-journal-font', String(journalFontSize)); } catch {}
-      applyJournalFont();
-    });
-    applyJournalFont();
     function add(){const row=ensureDraft();if(!nodes.has(row.id))addNode(row);nodes.get(row.id).querySelector('textarea').focus();}
     $('journal-undo').onclick=()=>{if(!undo)return;data().rows.splice(Math.min(undo.index,data().rows.length),0,undo.row);data().date=undo.row.date;undo=null;refresh();save(true);};
     function preparePrint(){

@@ -856,7 +856,7 @@
       // Update non-editable Opening Balance first row in Khata table
       const openDateEl = $('khata-opening-date');
       const openBalEl = $('khata-opening-baqaya');
-      if (openDateEl) openDateEl.textContent = openingDateText;
+      if (openDateEl) openDateEl.textContent = '';
       if (openBalEl) {
         const openAbs = openingSigned < 0n ? -openingSigned : openingSigned;
         const openFmt = formatAmount(openAbs, { withDecimals: sabqaHasDec || hasDecimals });
@@ -2058,7 +2058,7 @@
         const sabqaSide = sabqaAmount > 0n ? 'بنام' : 'جمع';
         dataRows.push([
           '—',
-          hasFilter ? minDate : (openInfo.date || '—'),
+          '',
           hasFilter ? 'سابقہ بقایا (Brought Forward)' : 'ابتدائی بیلنس',
           '',
           '',
