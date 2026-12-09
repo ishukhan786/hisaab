@@ -351,8 +351,20 @@
       empty.className = 'm-empty-state';
       const ico = document.createElement('span'); ico.className = 'm-empty-ico'; ico.textContent = '📝';
       const h = document.createElement('strong'); h.textContent = 'اس تاریخ یا پارٹی میں ابھی کوئی اندراج نہیں';
-      const p = document.createElement('p'); p.textContent = 'نیا اندراج شامل کرنے کے لیے نیچے سبز (+) بٹن دبائیں';
+      const p = document.createElement('p'); p.textContent = 'نیا اندراج شامل کرنے کے لیے نیچے سبز (+) بٹن دبائیں، یا تمام تاریخوں کا ریکارڈ دیکھیں';
       empty.append(ico, h, p);
+      if ($('all-dates') && !$('all-dates').checked) {
+        const allBtn = document.createElement('button');
+        allBtn.type = 'button';
+        allBtn.className = 'm-chip-btn';
+        allBtn.style.marginTop = '12px';
+        allBtn.textContent = '📅 تمام تاریخوں کا ڈیٹا دیکھیں';
+        allBtn.onclick = () => {
+          $('all-dates').checked = true;
+          $('all-dates').dispatchEvent(new Event('change', { bubbles: true }));
+        };
+        empty.append(allBtn);
+      }
       frag.append(empty);
     }
 

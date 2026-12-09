@@ -83,6 +83,15 @@
     display: none !important;
   }
 
+  /* Keep Login screen 100% clean on mobile until authenticated */
+  body.auth-startup-pending .mobile-topbar,
+  body.auth-startup-pending .mobile-search-bar,
+  body.auth-startup-pending .mobile-sticky-summary,
+  body.auth-startup-pending .mobile-bottom-nav,
+  body.auth-startup-pending .mobile-fab {
+    display: none !important;
+  }
+
   /* ------------------------------------------------------------------------
      1. COMPACT MOBILE HEADER
      ------------------------------------------------------------------------ */

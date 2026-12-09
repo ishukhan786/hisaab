@@ -4145,10 +4145,16 @@
   $('export-filtered').onclick = () => exportExcel(false); $('export-all').onclick = () => exportExcel(true);
 
   /* FIX-5 & FIX-6: initMongoWebState properly sets cloudReady and triggers initial save if empty */
+  let mongoInitInFlight = false;
   async function initMongoWebState() {
-    if (!isWebMode) return;
+    if (!isWebMode || mongoInitInFlight) return;
+    mongoInitInFlight = true;
     try {
-      const res = await window.fetch('/api/state');
+      const res = await window.fetch('/api/state', { credentials: 'same-origin' });
+      if (res.status === 401) {
+        cloudReady = false;
+        return;
+      }
       if (!res.ok) throw Error('Cloud load failed');
       const data = await res.json();
       if (data.status === 'ok' && data.state) {
@@ -4161,18 +4167,24 @@
         if ($('date-from')) $('date-from').value = '';
         if ($('date-to')) $('date-to').value = '';
         if ($('date')) $('date').value = state.date;
+        window.HisaabState = state;
         cloudReady = true;
         render();
+        if (khataController?.render) khataController.render();
         savedStatus();
+        document.dispatchEvent(new Event('hisaab:saved'));
       } else if (data.status === 'empty') {
         state = migrate(createEmptyOfficeState());
         state.date = today();
         if (state.journal) state.journal.date = today();
         state.partyDateFilters = Object.create(null);
         if ($('date')) $('date').value = state.date;
+        window.HisaabState = state;
         cloudReady = true;
         render();
+        if (khataController?.render) khataController.render();
         savedStatus();
+        document.dispatchEvent(new Event('hisaab:saved'));
         /* FIX-6: save initial state document to cloud DB */
         pushToMongo({ ...state, rows: [] }, true);
       } else throw Error('Invalid cloud response');
@@ -4183,8 +4195,13 @@
       const help = $('storage-help');
       if (help) help.textContent = 'کلاؤڈ سے رابطہ نہیں ہو سکا۔ لوکل میموری میں کام جاری ہے۔';
       console.warn('Could not sync MongoDB on startup:', e);
+    } finally {
+      mongoInitInFlight = false;
     }
   }
+  window.addEventListener('hisaab:unlocked', () => {
+    if (isWebMode && !cloudReady) initMongoWebState();
+  });
 
   /* FIX-40: createEmptyOfficeState dynamically computes today's date */
   function createEmptyOfficeState() {
