@@ -17,7 +17,7 @@
   <!-- localStorage.getItem('hisaab-theme') verification guard preserved -->
   <script src="theme-init.js?v=1.5.14"></script>
   <link rel="stylesheet" href="style.css?v=1.5.14">
-  <link rel="stylesheet" href="ui.css?v=1.5.14-mt1">
+  <link rel="stylesheet" href="ui.css?v=1.5.14-mt2">
   <link rel="stylesheet" href="journal.css?v=1.5.14">
   <link rel="stylesheet" href="khata.css?v=1.5.14">
   <link rel="stylesheet" href="receipt-export.css?v=1.5.14">
@@ -1694,38 +1694,45 @@
       <button id="btn-close-admin-users" type="button" aria-label="Close">✕</button>
     </div>
     <p class="auth-security-note">Each user gets a 100% private, isolated Hisaab workspace &amp; cloud backups.</p>
-    <form id="admin-create-user-form" class="auth-form admin-create-form" novalidate>
-      <div class="auth-grid-2">
-        <div class="auth-field">
-          <label for="new-user-display">Full Name / Business</label>
-          <input id="new-user-display" type="text" placeholder="e.g. Khan Traders" autocomplete="off">
+    <div class="admin-users-tabs" role="tablist">
+      <button id="admin-tab-list" type="button" class="admin-tab-btn active" role="tab" aria-selected="true">👥 All Users (<span id="admin-users-count">0</span>)</button>
+      <button id="admin-tab-create" type="button" class="admin-tab-btn" role="tab" aria-selected="false">＋ Create New User</button>
+    </div>
+    <p id="admin-users-msg" role="status" class="auth-msg"></p>
+    <div id="admin-pane-list" class="admin-pane">
+      <div id="admin-users-list" class="admin-users-list" aria-live="polite"></div>
+    </div>
+    <div id="admin-pane-create" class="admin-pane" hidden>
+      <form id="admin-create-user-form" class="auth-form admin-create-form" novalidate>
+        <div class="admin-grid-2">
+          <div class="auth-field">
+            <label for="new-user-display">Full Name / Business</label>
+            <input id="new-user-display" type="text" placeholder="e.g. Khan Traders" autocomplete="off">
+          </div>
+          <div class="auth-field">
+            <label for="new-user-username">Username <span class="req">*</span></label>
+            <input id="new-user-username" type="text" required placeholder="e.g. khan_shop" autocomplete="off">
+          </div>
         </div>
-        <div class="auth-field">
-          <label for="new-user-username">Username <span class="req">*</span></label>
-          <input id="new-user-username" type="text" required placeholder="e.g. khan_shop" autocomplete="off">
+        <div class="admin-grid-2">
+          <div class="auth-field">
+            <label for="new-user-password">Password <span class="req">*</span></label>
+            <input id="new-user-password" type="password" required placeholder="Min. 8 characters" autocomplete="new-password">
+          </div>
+          <div class="auth-field">
+            <label for="new-user-pin">Recovery PIN (Optional)</label>
+            <input id="new-user-pin" type="password" inputmode="numeric" maxlength="8" placeholder="6 - 8 digits" autocomplete="new-password">
+          </div>
         </div>
-      </div>
-      <div class="auth-grid-2">
-        <div class="auth-field">
-          <label for="new-user-password">Password <span class="req">*</span></label>
-          <input id="new-user-password" type="password" required placeholder="Min. 8 characters" autocomplete="new-password">
+        <div class="admin-create-foot">
+          <select id="new-user-role" class="admin-role-select" aria-label="User role">
+            <option value="user" selected>Standard User (Private Hisaab)</option>
+            <option value="admin">Admin (Can manage users)</option>
+          </select>
+          <button type="submit" class="primary auth-submit-btn">＋ Create User</button>
         </div>
-        <div class="auth-field">
-          <label for="new-user-pin">Recovery PIN (Optional)</label>
-          <input id="new-user-pin" type="password" inputmode="numeric" maxlength="8" placeholder="6 - 8 digits" autocomplete="new-password">
-        </div>
-      </div>
-      <div class="admin-create-foot">
-        <select id="new-user-role" class="admin-role-select" aria-label="User role">
-          <option value="user" selected>Standard User (Private Hisaab)</option>
-          <option value="admin">Admin (Can manage users)</option>
-        </select>
-        <button type="submit" class="primary auth-submit-btn">＋ Create User</button>
-      </div>
-      <p id="admin-users-msg" role="status" class="auth-msg"></p>
-    </form>
-    <hr class="auth-field-divider">
-    <div id="admin-users-list" class="admin-users-list" aria-live="polite"></div>
+      </form>
+    </div>
   </dialog>
 
   <!-- Quick Jump Command Palette (Ctrl+K) -->
@@ -2128,7 +2135,7 @@
   <script src="thermal-print.js?v=1.5.14"></script>
   <script src="receipt-png.js?v=1.5.14"></script>
   <script src="external-backup-ui.js?v=1.5.14-web1"></script>
-  <script src="auth.js?v=1.5.14-mt1"></script>
+  <script src="auth.js?v=1.5.14-mt2"></script>
   <script src="urdu-amount.js?v=1.5.14"></script>
   <script src="app.js?v=1.5.14-mt1"></script>
   <!-- Mobile Floating Action Button (FAB) -->

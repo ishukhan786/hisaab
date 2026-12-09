@@ -626,6 +626,7 @@
           return;
         }
         const users = Array.isArray(data.users) ? data.users : [];
+        if ($('admin-users-count')) $('admin-users-count').textContent = String(users.length);
         if (!users.length) {
           list.textContent = 'No users found.';
           return;
@@ -735,10 +736,23 @@
       }
     }
 
+    function switchAdminTab(tab) {
+      const isList = tab === 'list';
+      if ($('admin-pane-list')) $('admin-pane-list').hidden = !isList;
+      if ($('admin-pane-create')) $('admin-pane-create').hidden = isList;
+      $('admin-tab-list')?.classList.toggle('active', isList);
+      $('admin-tab-list')?.setAttribute('aria-selected', isList ? 'true' : 'false');
+      $('admin-tab-create')?.classList.toggle('active', !isList);
+      $('admin-tab-create')?.setAttribute('aria-selected', !isList ? 'true' : 'false');
+    }
+    $('admin-tab-list')?.addEventListener('click', () => { switchAdminTab('list'); loadAdminUsers(); });
+    $('admin-tab-create')?.addEventListener('click', () => { switchAdminTab('create'); $('new-user-display')?.focus(); });
+
     $('admin-users-btn')?.addEventListener('click', () => {
       const dlg = $('admin-users-dialog');
       if (dlg && typeof dlg.showModal === 'function') {
         if ($('admin-users-msg')) $('admin-users-msg').textContent = '';
+        switchAdminTab('list');
         dlg.showModal();
         loadAdminUsers();
       }
@@ -778,6 +792,7 @@
         }
         ['new-user-display', 'new-user-username', 'new-user-password', 'new-user-pin'].forEach(id => { if ($(id)) $(id).value = ''; });
         if (msgEl) { msgEl.className = 'pin-msg success'; msgEl.textContent = `✓ User @${username} created with private workspace!`; }
+        switchAdminTab('list');
         loadAdminUsers();
       } catch (_) {
         if (msgEl) { msgEl.className = 'pin-msg error'; msgEl.textContent = 'Server error while creating user.'; }
