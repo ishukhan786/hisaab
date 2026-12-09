@@ -2095,7 +2095,15 @@
       function adjustHeight(el) { if (typeof CSS !== 'undefined' && CSS.supports && CSS.supports('field-sizing', 'content')) return; el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; }
       if (isText) adjustHeight(input);
       if (moneyFields.includes(field)) { input.className = 'amount'; input.inputMode = 'numeric'; input.placeholder = '0'; if (field === 'pkr') input.setAttribute('aria-label', partyCurrency(row.branch) === 'afn' ? 'افغانی' : 'روپیہ'); input.setCustomValidity(integerAmount(row[field]) === null ? 'رقم درست کریں' : ''); }
-      if (field === 'mobile') { input.className = 'phone'; input.inputMode = 'tel'; }
+      if (field === 'mobile') {
+        input.className = 'phone';
+        input.inputMode = 'numeric';
+        input.autocomplete = 'new-password';
+        input.setAttribute('autocorrect', 'off');
+        input.setAttribute('spellcheck', 'false');
+        input.setAttribute('data-lpignore', 'true');
+        input.setAttribute('data-form-type', 'other');
+      }
       if (field === 'place') { input.className = 'place-input'; }
       if (!isRowEditable(row, rLocked)) input.disabled = true;
       input.addEventListener('focus', () => { input._prevVal = input.value; });
