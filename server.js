@@ -265,8 +265,12 @@ const backupSchema = new mongoose.Schema(
 const HisaabBackup = mongoose.models.HisaabBackup || mongoose.model('HisaabBackup', backupSchema);
 
 const authUserSchema = new mongoose.Schema({
-  key: { type: String, default: 'owner', unique: true },
+  key: { type: String, default: () => 'user:' + crypto.randomUUID(), unique: true },
   username: { type: String, required: true, unique: true, trim: true },
+  displayName: { type: String, default: '', trim: true },
+  role: { type: String, enum: ['admin', 'user'], default: 'user' },
+  active: { type: Boolean, default: true },
+  stateKey: { type: String, default: '' },
   passwordHash: { type: String, required: true },
   passwordSalt: { type: String, required: true },
   recoveryPinHash: { type: String, default: '' },
@@ -277,9 +281,20 @@ const authUserSchema = new mongoose.Schema({
   failedRecoveryAttempts: { type: Number, default: 0 },
   recoveryLockUntil: { type: Date, default: null },
   loginHistory: { type: Array, default: [] },
+  createdAt: { type: Date, default: Date.now },
   updatedAt: { type: Date, default: Date.now }
 }, { minimize: false });
 const HisaabAuthUser = mongoose.models.HisaabAuthUser || mongoose.model('HisaabAuthUser', authUserSchema);
+
+function escapeRegex(str) {
+  return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+function getUserStateKey(user) {
+  if (!user) return 'primary';
+  if (user.stateKey) return user.stateKey;
+  if (user.key === 'owner') return 'primary';
+  return 'user:' + String(user._id);
+}
 
 const LOGIN_MAX_ATTEMPTS = 5;
 const LOGIN_LOCK_MS = 15 * 60 * 1000;
@@ -315,7 +330,17 @@ function hashPassword(password, salt) {
 }
 function signSession(user) {
   const tv = Number(user.tokenVersion || 1);
-  const payload = Buffer.from(JSON.stringify({ sub: String(user._id), username: user.username, tv, exp: Date.now() + 8 * 60 * 60 * 1000 })).toString('base64url');
+  const role = user.role || (user.key === 'owner' ? 'admin' : 'user');
+  const stateKey = getUserStateKey(user);
+  const payload = Buffer.from(JSON.stringify({
+    sub: String(user._id),
+    username: user.username,
+    displayName: user.displayName || user.username,
+    role,
+    stateKey,
+    tv,
+    exp: Date.now() + 8 * 60 * 60 * 1000
+  })).toString('base64url');
   const sig = crypto.createHmac('sha256', AUTH_SECRET).update(payload).digest('base64url');
   return `${payload}.${sig}`;
 }
@@ -345,10 +370,10 @@ async function ensureOwnerUser() {
         existing.recoveryPinHash = hashPassword(OWNER_RECOVERY_PIN, recSalt);
         dirty = true;
       }
-      if (!existing.tokenVersion) {
-        existing.tokenVersion = 1;
-        dirty = true;
-      }
+      if (!existing.tokenVersion) { existing.tokenVersion = 1; dirty = true; }
+      if (existing.role !== 'admin') { existing.role = 'admin'; dirty = true; }
+      if (existing.stateKey !== 'primary') { existing.stateKey = 'primary'; dirty = true; }
+      if (existing.active === undefined) { existing.active = true; dirty = true; }
       if (dirty) await existing.save();
       return existing;
     }
@@ -357,6 +382,10 @@ async function ensureOwnerUser() {
     return HisaabAuthUser.create({
       key: 'owner',
       username: OWNER_USERNAME,
+      displayName: 'Admin',
+      role: 'admin',
+      active: true,
+      stateKey: 'primary',
       passwordSalt: salt,
       passwordHash: hashPassword(OWNER_PASSWORD, salt),
       recoverySalt: recSalt,
@@ -374,7 +403,12 @@ async function ensureOwnerUser() {
     const recSalt = crypto.randomBytes(16).toString('hex');
     inMemoryOwner = {
       _id: 'in-memory-owner',
+      key: 'owner',
       username: OWNER_USERNAME,
+      displayName: 'Admin',
+      role: 'admin',
+      active: true,
+      stateKey: 'primary',
       passwordSalt: salt,
       passwordHash: hashPassword(OWNER_PASSWORD, salt),
       recoverySalt: recSalt,
@@ -389,6 +423,30 @@ async function ensureOwnerUser() {
   }
   return inMemoryOwner;
 }
+async function findUserByUsername(username) {
+  await ensureOwnerUser();
+  const clean = String(username || '').trim();
+  if (!clean) return null;
+  if (mongoose.connection.readyState === 1) {
+    return HisaabAuthUser.findOne({ username: new RegExp('^' + escapeRegex(clean) + '$', 'i') });
+  }
+  if (inMemoryOwner && inMemoryOwner.username.toLowerCase() === clean.toLowerCase()) return inMemoryOwner;
+  return null;
+}
+async function findUserBySession(session) {
+  if (!session) return null;
+  if (mongoose.connection.readyState === 1) {
+    if (mongoose.isValidObjectId(session.sub)) {
+      const u = await HisaabAuthUser.findById(session.sub);
+      if (u) return u;
+    }
+    if (session.username) {
+      return HisaabAuthUser.findOne({ username: new RegExp('^' + escapeRegex(session.username) + '$', 'i') });
+    }
+    return null;
+  }
+  return ensureOwnerUser();
+}
 function authCookie(res, token) {
   res.setHeader('Set-Cookie', `hisaab_session=${token}; HttpOnly; Path=/; SameSite=Lax; Max-Age=28800${process.env.VERCEL ? '; Secure' : ''}`);
 }
@@ -400,15 +458,27 @@ async function verifyActiveSession(req) {
   if (!session) return null;
   try {
     if (mongoose.connection.readyState === 1) {
-      const owner = await HisaabAuthUser.findOne({ key: 'owner' }).select('tokenVersion').lean();
-      if (owner && Number(owner.tokenVersion || 1) !== Number(session.tv || 1)) {
-        return null;
+      let user = null;
+      if (mongoose.isValidObjectId(session.sub)) {
+        user = await HisaabAuthUser.findById(session.sub).select('username displayName role active stateKey key tokenVersion').lean();
+      } else {
+        user = await HisaabAuthUser.findOne({ key: 'owner' }).select('username displayName role active stateKey key tokenVersion').lean();
       }
-    } else if (inMemoryOwner && Number(inMemoryOwner.tokenVersion || 1) !== Number(session.tv || 1)) {
-      return null;
+      if (!user || user.active === false) return null;
+      if (Number(user.tokenVersion || 1) !== Number(session.tv || 1)) return null;
+      return {
+        ...session,
+        username: user.username,
+        displayName: user.displayName || user.username,
+        role: user.role || (user.key === 'owner' ? 'admin' : 'user'),
+        stateKey: getUserStateKey(user)
+      };
+    } else if (inMemoryOwner) {
+      if (inMemoryOwner.active === false || Number(inMemoryOwner.tokenVersion || 1) !== Number(session.tv || 1)) return null;
+      return { ...session, role: 'admin', stateKey: 'primary', displayName: inMemoryOwner.displayName || inMemoryOwner.username };
     }
   } catch (_) {}
-  return session;
+  return { ...session, role: session.role || 'user', stateKey: session.stateKey || 'primary' };
 }
 async function requireAuth(req, res, next) {
   const session = await verifyActiveSession(req);
@@ -417,6 +487,12 @@ async function requireAuth(req, res, next) {
     return res.status(401).json({ status: 'unauthorized', message: 'Login required' });
   }
   req.auth = session;
+  next();
+}
+function requireAdmin(req, res, next) {
+  if (!req.auth || req.auth.role !== 'admin') {
+    return res.status(403).json({ status: 'forbidden', message: 'Admin access required' });
+  }
   next();
 }
 
@@ -434,7 +510,13 @@ app.post('/api/auth/login', async (req, res) => {
       }
     } catch (_) { }
 
-    const user = await ensureOwnerUser();
+    const user = await findUserByUsername(username);
+    if (!user) {
+      return res.status(401).json({ status: 'error', message: 'Invalid username or password.' });
+    }
+    if (user.active === false) {
+      return res.status(403).json({ status: 'suspended', message: 'This account has been suspended by the administrator.' });
+    }
     const now = Date.now();
     if (user.loginLockUntil && new Date(user.loginLockUntil).getTime() > now) {
       const minsLeft = Math.max(1, Math.ceil((new Date(user.loginLockUntil).getTime() - now) / 60000));
@@ -445,8 +527,7 @@ app.post('/api/auth/login', async (req, res) => {
     }
 
     const candidate = hashPassword(password, user.passwordSalt);
-    const valid = username.toLowerCase() === user.username.toLowerCase() &&
-      candidate.length === user.passwordHash.length &&
+    const valid = candidate.length === user.passwordHash.length &&
       crypto.timingSafeEqual(Buffer.from(candidate), Buffer.from(user.passwordHash));
 
     if (!valid) {
@@ -476,7 +557,12 @@ app.post('/api/auth/login', async (req, res) => {
     appendLoginHistory(user, 'success', req);
     if (typeof user.save === 'function') await user.save();
     authCookie(res, signSession(user));
-    res.json({ status: 'ok', username: user.username });
+    res.json({
+      status: 'ok',
+      username: user.username,
+      displayName: user.displayName || user.username,
+      role: user.role || (user.key === 'owner' ? 'admin' : 'user')
+    });
   } catch (error) { res.status(500).json({ status: 'error', message: 'Authentication service unavailable' }); }
 });
 app.post('/api/auth/change-password', requireAuth, async (req, res) => {
@@ -486,7 +572,7 @@ app.post('/api/auth/change-password', requireAuth, async (req, res) => {
         await connectDb();
       }
     } catch (_) { }
-    const user = await ensureOwnerUser();
+    const user = await findUserBySession(req.auth);
     const currentPassword = String(req.body?.currentPassword || '').trim();
     const newPassword = String(req.body?.newPassword || '').trim();
     const newUsername = String(req.body?.newUsername || '').trim();
@@ -505,7 +591,11 @@ app.post('/api/auth/change-password', requireAuth, async (req, res) => {
     const validCurrent = currentHash.length === user.passwordHash.length &&
       crypto.timingSafeEqual(Buffer.from(currentHash), Buffer.from(user.passwordHash));
     if (!validCurrent) return res.status(401).json({ status: 'error', message: 'Current password is incorrect.' });
-    if (newUsername) {
+    if (newUsername && newUsername.toLowerCase() !== user.username.toLowerCase()) {
+      const taken = await findUserByUsername(newUsername);
+      if (taken && String(taken._id) !== String(user._id)) {
+        return res.status(409).json({ status: 'error', message: 'Username is already taken.' });
+      }
       user.username = newUsername;
     }
     if (newPassword) {
@@ -537,15 +627,6 @@ app.post('/api/auth/recover', async (req, res) => {
         await connectDb();
       }
     } catch (_) { }
-    const user = await ensureOwnerUser();
-    const now = Date.now();
-    if (user.recoveryLockUntil && new Date(user.recoveryLockUntil).getTime() > now) {
-      const minsLeft = Math.max(1, Math.ceil((new Date(user.recoveryLockUntil).getTime() - now) / 60000));
-      return res.status(429).json({
-        status: 'locked',
-        message: `Too many failed recovery attempts. Try again in ${minsLeft} minute(s).`
-      });
-    }
     const username = String(req.body?.username || '').trim();
     const pin = String(req.body?.pin || '').trim();
     const newPassword = String(req.body?.newPassword || '').trim();
@@ -555,13 +636,27 @@ app.post('/api/auth/recover', async (req, res) => {
     if (newPassword.length < 8) {
       return res.status(400).json({ status: 'error', message: 'New password must be at least 8 characters.' });
     }
+    const user = await findUserByUsername(username);
+    if (!user) {
+      return res.status(401).json({ status: 'error', message: 'Incorrect username or Recovery PIN.' });
+    }
+    if (user.active === false) {
+      return res.status(403).json({ status: 'suspended', message: 'This account has been suspended by the administrator.' });
+    }
+    const now = Date.now();
+    if (user.recoveryLockUntil && new Date(user.recoveryLockUntil).getTime() > now) {
+      const minsLeft = Math.max(1, Math.ceil((new Date(user.recoveryLockUntil).getTime() - now) / 60000));
+      return res.status(429).json({
+        status: 'locked',
+        message: `Too many failed recovery attempts. Try again in ${minsLeft} minute(s).`
+      });
+    }
     const recSalt = user.recoverySalt || user.passwordSalt;
-    const expectedPinHash = user.recoveryPinHash || hashPassword(OWNER_RECOVERY_PIN, recSalt);
+    const expectedPinHash = user.recoveryPinHash || (user.key === 'owner' ? hashPassword(OWNER_RECOVERY_PIN, recSalt) : '');
     const candidatePinHash = hashPassword(pin, recSalt);
-    const validUser = username.toLowerCase() === user.username.toLowerCase();
-    const validPin = candidatePinHash.length === expectedPinHash.length &&
+    const validPin = Boolean(expectedPinHash) && candidatePinHash.length === expectedPinHash.length &&
       crypto.timingSafeEqual(Buffer.from(candidatePinHash), Buffer.from(expectedPinHash));
-    if (!validUser || !validPin) {
+    if (!validPin) {
       const nextFails = Number(user.failedRecoveryAttempts || 0) + 1;
       if (nextFails >= RECOVERY_MAX_ATTEMPTS) {
         user.failedRecoveryAttempts = 0;
@@ -605,7 +700,12 @@ app.get('/api/auth/status', async (req, res) => {
   } catch (_) {}
   const session = await verifyActiveSession(req);
   if (!session) clearAuthCookie(res);
-  res.json({ isAuthenticated: !!session, username: session?.username || null });
+  res.json({
+    isAuthenticated: !!session,
+    username: session?.username || null,
+    displayName: session?.displayName || null,
+    role: session?.role || null
+  });
 });
 app.post('/api/auth/logout', (req, res) => {
   clearAuthCookie(res);
@@ -618,11 +718,13 @@ app.post('/api/auth/logout-all', requireAuth, async (req, res) => {
         await connectDb();
       }
     } catch (_) {}
-    const user = await ensureOwnerUser();
-    user.tokenVersion = Number(user.tokenVersion || 1) + 1;
-    user.updatedAt = new Date();
-    appendLoginHistory(user, 'logout-all', req);
-    if (typeof user.save === 'function') await user.save();
+    const user = await findUserBySession(req.auth);
+    if (user) {
+      user.tokenVersion = Number(user.tokenVersion || 1) + 1;
+      user.updatedAt = new Date();
+      appendLoginHistory(user, 'logout-all', req);
+      if (typeof user.save === 'function') await user.save();
+    }
     clearAuthCookie(res);
     res.json({ status: 'ok' });
   } catch (error) {
@@ -636,13 +738,160 @@ app.get('/api/auth/history', requireAuth, async (req, res) => {
         await connectDb();
       }
     } catch (_) {}
-    const user = await ensureOwnerUser();
+    const user = await findUserBySession(req.auth);
     res.json({
       status: 'ok',
-      history: Array.isArray(user.loginHistory) ? user.loginHistory : []
+      history: Array.isArray(user?.loginHistory) ? user.loginHistory : []
     });
   } catch (error) {
     res.status(500).json({ status: 'error', message: 'Could not load login history.' });
+  }
+});
+
+// ======================== Admin Multi-Tenant Users API ========================
+app.get('/api/admin/users', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    await connectDb();
+    await ensureOwnerUser();
+    const users = await HisaabAuthUser.find({})
+      .select('key username displayName role active stateKey createdAt updatedAt loginHistory')
+      .sort({ createdAt: 1 })
+      .lean();
+    const list = users.map(u => {
+      const lastSuccess = Array.isArray(u.loginHistory) ? u.loginHistory.find(h => h.status === 'success') : null;
+      return {
+        id: String(u._id),
+        isOwner: u.key === 'owner',
+        username: u.username,
+        displayName: u.displayName || u.username,
+        role: u.role || (u.key === 'owner' ? 'admin' : 'user'),
+        active: u.active !== false,
+        createdAt: u.createdAt || u.updatedAt || null,
+        lastLoginAt: lastSuccess?.at || null,
+        lastLoginDevice: lastSuccess?.device || null
+      };
+    });
+    res.json({ status: 'ok', users: list });
+  } catch (error) {
+    res.status(500).json({ status: 'error', message: 'Could not load users.' });
+  }
+});
+
+app.post('/api/admin/users', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    await connectDb();
+    const username = String(req.body?.username || '').trim();
+    const displayName = String(req.body?.displayName || '').trim() || username;
+    const password = String(req.body?.password || '').trim();
+    const recoveryPin = String(req.body?.recoveryPin || '').trim();
+    const role = req.body?.role === 'admin' ? 'admin' : 'user';
+
+    if (!username || username.length < 3 || !/^[a-zA-Z0-9._-]+$/.test(username)) {
+      return res.status(400).json({ status: 'error', message: 'Username must be 3+ characters (letters, numbers, . _ -).' });
+    }
+    if (password.length < 8) {
+      return res.status(400).json({ status: 'error', message: 'Password must be at least 8 characters.' });
+    }
+    if (recoveryPin && !/^\d{6,8}$/.test(recoveryPin)) {
+      return res.status(400).json({ status: 'error', message: 'Recovery PIN must be 6 to 8 digits.' });
+    }
+    const existing = await findUserByUsername(username);
+    if (existing) {
+      return res.status(409).json({ status: 'error', message: 'Username already exists.' });
+    }
+
+    const salt = crypto.randomBytes(16).toString('hex');
+    const recSalt = recoveryPin ? crypto.randomBytes(16).toString('hex') : '';
+    const uniqueKey = 'user:' + crypto.randomUUID();
+    const created = await HisaabAuthUser.create({
+      key: uniqueKey,
+      username,
+      displayName,
+      role,
+      active: true,
+      stateKey: uniqueKey,
+      passwordSalt: salt,
+      passwordHash: hashPassword(password, salt),
+      recoverySalt: recSalt,
+      recoveryPinHash: recoveryPin ? hashPassword(recoveryPin, recSalt) : '',
+      tokenVersion: 1,
+      loginHistory: []
+    });
+    res.status(201).json({
+      status: 'ok',
+      user: {
+        id: String(created._id),
+        username: created.username,
+        displayName: created.displayName,
+        role: created.role,
+        active: created.active
+      }
+    });
+  } catch (error) {
+    res.status(500).json({ status: 'error', message: 'Could not create user.' });
+  }
+});
+
+app.patch('/api/admin/users/:id', requireAuth, requireAdmin, async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ status: 'error', message: 'Invalid user ID' });
+  try {
+    await connectDb();
+    const user = await HisaabAuthUser.findById(req.params.id);
+    if (!user) return res.status(404).json({ status: 'error', message: 'User not found' });
+
+    if (typeof req.body?.active === 'boolean') {
+      if (user.key === 'owner' || String(user._id) === String(req.auth.sub)) {
+        return res.status(400).json({ status: 'error', message: 'Cannot suspend the primary admin account.' });
+      }
+      user.active = req.body.active;
+      if (!user.active) user.tokenVersion = Number(user.tokenVersion || 1) + 1;
+    }
+    if (typeof req.body?.displayName === 'string' && req.body.displayName.trim()) {
+      user.displayName = req.body.displayName.trim();
+    }
+    if (typeof req.body?.password === 'string' && req.body.password.trim()) {
+      const np = req.body.password.trim();
+      if (np.length < 8) return res.status(400).json({ status: 'error', message: 'Password must be at least 8 characters.' });
+      const salt = crypto.randomBytes(16).toString('hex');
+      user.passwordSalt = salt;
+      user.passwordHash = hashPassword(np, salt);
+      user.failedLoginAttempts = 0;
+      user.loginLockUntil = null;
+      user.tokenVersion = Number(user.tokenVersion || 1) + 1;
+    }
+    if (typeof req.body?.recoveryPin === 'string' && req.body.recoveryPin.trim()) {
+      const pin = req.body.recoveryPin.trim();
+      if (!/^\d{6,8}$/.test(pin)) return res.status(400).json({ status: 'error', message: 'Recovery PIN must be 6 to 8 digits.' });
+      const recSalt = crypto.randomBytes(16).toString('hex');
+      user.recoverySalt = recSalt;
+      user.recoveryPinHash = hashPassword(pin, recSalt);
+    }
+    user.updatedAt = new Date();
+    await user.save();
+    res.json({ status: 'ok' });
+  } catch (error) {
+    res.status(500).json({ status: 'error', message: 'Could not update user.' });
+  }
+});
+
+app.delete('/api/admin/users/:id', requireAuth, requireAdmin, async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ status: 'error', message: 'Invalid user ID' });
+  try {
+    await connectDb();
+    const user = await HisaabAuthUser.findById(req.params.id);
+    if (!user) return res.status(404).json({ status: 'error', message: 'User not found' });
+    if (user.key === 'owner' || String(user._id) === String(req.auth.sub)) {
+      return res.status(400).json({ status: 'error', message: 'Cannot delete the primary admin account.' });
+    }
+    const sk = getUserStateKey(user);
+    if (sk && sk !== 'primary') {
+      await HisaabState.deleteOne({ key: sk });
+      await HisaabBackup.deleteMany({ branch: sk });
+    }
+    await HisaabAuthUser.deleteOne({ _id: user._id });
+    res.json({ status: 'ok' });
+  } catch (error) {
+    res.status(500).json({ status: 'error', message: 'Could not delete user.' });
   }
 });
 
@@ -653,10 +902,11 @@ app.use('/api/backups', requireAuth);
 
 // ======================== API Endpoints ========================
 
-// 2. Load state (Unified register)
+// 2. Load state (Per-user isolated tenant workspace)
 app.get('/api/state', async (req, res) => {
   try {
-    const doc = await HisaabState.findOne({ key: 'primary' });
+    const stateKey = req.auth?.stateKey || 'primary';
+    const doc = await HisaabState.findOne({ key: stateKey });
     if (!doc || !doc.state) {
       return res.json({ status: 'empty', message: 'No saved state found yet' });
     }
@@ -672,9 +922,10 @@ app.get('/api/state', async (req, res) => {
   }
 });
 
-// 3. Save state (Unified register with Compare-And-Set / OCC)
+// 3. Save state (Per-user isolated tenant workspace with Compare-And-Set / OCC)
 app.post('/api/save', async (req, res) => {
   try {
+    const stateKey = req.auth?.stateKey || 'primary';
     const { revision, force } = req.body;
     let state;
     try {
@@ -686,15 +937,15 @@ app.post('/api/save', async (req, res) => {
       return res.status(400).json({ status: 'error', message: 'Missing state data' });
     }
 
-    const doc = await HisaabState.findOne({ key: 'primary' });
+    const doc = await HisaabState.findOne({ key: stateKey });
 
     // Explicit force overwrite if user confirmed override
     if (force === true) {
       const nextRevision = (doc ? (doc.revision || 0) : 0) + 1;
       const forced = await HisaabState.findOneAndUpdate(
-        { key: 'primary' },
+        { key: stateKey },
         {
-          key: 'primary',
+          key: stateKey,
           revision: nextRevision,
           state,
           updatedAt: new Date()
@@ -712,7 +963,7 @@ app.post('/api/save', async (req, res) => {
     if (!doc) {
       try {
         const created = await HisaabState.create({
-          key: 'primary',
+          key: stateKey,
           revision: 1,
           state,
           updatedAt: new Date()
@@ -728,7 +979,7 @@ app.post('/api/save', async (req, res) => {
     }
 
     // Case 2: Document exists. Enforce compare-and-set revision semantics.
-    const currentDoc = doc || (await HisaabState.findOne({ key: 'primary' }));
+    const currentDoc = doc || (await HisaabState.findOne({ key: stateKey }));
     const currentRevision = currentDoc ? (currentDoc.revision || 0) : 0;
     const clientRevision = Number.isSafeInteger(revision) ? Number(revision) : (revision !== undefined && !isNaN(Number(revision)) ? Number(revision) : null);
 
@@ -745,7 +996,7 @@ app.post('/api/save', async (req, res) => {
 
     // Atomic Compare-And-Set: Only update if revision still matches clientRevision
     const updated = await HisaabState.findOneAndUpdate(
-      { key: 'primary', revision: currentRevision },
+      { key: stateKey, revision: currentRevision },
       {
         $set: {
           state,
@@ -757,7 +1008,7 @@ app.post('/api/save', async (req, res) => {
     );
 
     if (!updated) {
-      const latest = await HisaabState.findOne({ key: 'primary' });
+      const latest = await HisaabState.findOne({ key: stateKey });
       return res.status(409).json({
         status: 'conflict',
         message: 'STALE_STATE: سرور پر موجود ڈیٹا کسی اور سیشن میں تبدیل ہو چکا ہے۔',
@@ -779,9 +1030,10 @@ app.post('/api/save', async (req, res) => {
   }
 });
 
-// 4. Create backup in MongoDB
+// 4. Create backup in MongoDB (Isolated per user)
 app.post('/api/backup', async (req, res) => {
   try {
+    const stateKey = req.auth?.stateKey || 'primary';
     const { tag } = req.body;
     let state;
     try {
@@ -790,9 +1042,9 @@ app.post('/api/backup', async (req, res) => {
       return res.status(400).json({ status: 'error', message: 'Invalid backup' });
     }
     if (!state) return res.status(400).json({ status: 'error', message: 'Missing state' });
-    const backup = await HisaabBackup.create({ branch: 'primary', state, tag: tag || 'auto' });
-    const keep = await HisaabBackup.find({}, '_id').sort({ _id: -1 }).limit(30);
-    if (keep.length === 30) await HisaabBackup.deleteMany({ _id: { $lt: keep.at(-1)._id } });
+    const backup = await HisaabBackup.create({ branch: stateKey, state, tag: tag || 'auto' });
+    const keep = await HisaabBackup.find({ branch: stateKey }, '_id').sort({ _id: -1 }).limit(30);
+    if (keep.length === 30) await HisaabBackup.deleteMany({ branch: stateKey, _id: { $lt: keep.at(-1)._id } });
     res.json({ status: 'ok', backupId: backup._id });
   } catch (error) {
     console.error('Failed to create backup:', error);
@@ -800,10 +1052,11 @@ app.post('/api/backup', async (req, res) => {
   }
 });
 
-// 5. List backups
+// 5. List backups (Isolated per user)
 app.get('/api/backups', async (req, res) => {
   try {
-    const backups = await HisaabBackup.find({}, 'tag createdAt _id')
+    const stateKey = req.auth?.stateKey || 'primary';
+    const backups = await HisaabBackup.find({ branch: stateKey }, 'tag createdAt _id')
       .sort({ createdAt: -1 })
       .limit(30);
     res.json({ status: 'ok', backups });
@@ -812,11 +1065,12 @@ app.get('/api/backups', async (req, res) => {
   }
 });
 
-// 6. Get backup by id
+// 6. Get backup by id (Strictly verifies tenant ownership)
 app.get('/api/backup/:id', async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ status: 'error', message: 'Invalid backup' });
   try {
-    const backup = await HisaabBackup.findById(req.params.id);
+    const stateKey = req.auth?.stateKey || 'primary';
+    const backup = await HisaabBackup.findOne({ _id: req.params.id, branch: stateKey });
     if (!backup) return res.status(404).json({ status: 'error', message: 'Backup not found' });
     res.json({ status: 'ok', state: backup.state });
   } catch {

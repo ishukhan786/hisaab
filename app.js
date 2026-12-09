@@ -4210,6 +4210,17 @@
   window.addEventListener('hisaab:unlocked', () => {
     if (isWebMode && !cloudReady) initMongoWebState();
   });
+  window.addEventListener('hisaab:locked', () => {
+    if (!isWebMode) return;
+    clearTimeout(mongoSaveTimer);
+    pendingMongoSave = null;
+    cloudReady = false;
+    storageRevision = 0;
+    state = migrate(createEmptyOfficeState());
+    window.HisaabState = state;
+    render();
+    if (khataController?.render) khataController.render();
+  });
 
   /* FIX-40: createEmptyOfficeState dynamically computes today's date */
   function createEmptyOfficeState() {

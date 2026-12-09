@@ -698,6 +698,7 @@
     $('m-more-backups')?.addEventListener('click', () => triggerAndClose('manage-backups'));
     $('m-more-download')?.addEventListener('click', () => triggerAndClose('backup'));
     $('m-more-restore')?.addEventListener('click', () => triggerAndClose('restore'));
+    $('m-more-users')?.addEventListener('click', () => triggerAndClose('admin-users-btn'));
     $('m-more-account')?.addEventListener('click', () => triggerAndClose('account-settings-btn'));
     $('m-more-lock')?.addEventListener('click', () => triggerAndClose('lock-app-now-btn'));
 

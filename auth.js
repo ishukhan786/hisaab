@@ -76,6 +76,12 @@
   }
 
   let sessionUnlocked = false;
+  let currentUserRole = null;
+  function updateAdminUiVisibility() {
+    const showAdmin = window.location.protocol.startsWith('http') && currentUserRole === 'admin';
+    if ($('admin-users-btn')) $('admin-users-btn').hidden = !showAdmin;
+    if ($('m-more-users')) $('m-more-users').hidden = !showAdmin;
+  }
   let inactivityTimer = null;
   let lastActivityResetAt = 0;
   const INACTIVITY_TIMEOUT_MS = 15 * 60 * 1000; // 15 minutes
@@ -126,10 +132,15 @@
   function lockApp(reason = 'Enter your credentials to continue') {
     const wasUnlocked = sessionUnlocked;
     sessionUnlocked = false;
+    currentUserRole = null;
+    updateAdminUiVisibility();
     if (inactivityTimer) clearTimeout(inactivityTimer);
 
     if (wasUnlocked && window.location.protocol.startsWith('http')) {
       window.fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
+    }
+    if (wasUnlocked) {
+      window.dispatchEvent(new Event('hisaab:locked'));
     }
 
     const overlay = $('auth-overlay');
@@ -308,6 +319,8 @@
           auth.username = result.username || username;
           saveStoredAuth(auth);
         }
+        currentUserRole = result.role || 'user';
+        updateAdminUiVisibility();
         unlockApp();
         return { success: true };
       } catch (_) {
@@ -600,6 +613,177 @@
       }
     }
 
+    async function loadAdminUsers() {
+      const list = $('admin-users-list');
+      const msgEl = $('admin-users-msg');
+      if (!list) return;
+      list.textContent = 'Loading users…';
+      try {
+        const res = await window.fetch('/api/admin/users', { credentials: 'same-origin' });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.status !== 'ok') {
+          list.textContent = data.message || 'Could not load users.';
+          return;
+        }
+        const users = Array.isArray(data.users) ? data.users : [];
+        if (!users.length) {
+          list.textContent = 'No users found.';
+          return;
+        }
+        list.replaceChildren();
+        for (const u of users) {
+          const row = document.createElement('div');
+          row.className = 'admin-user-row' + (u.active ? '' : ' is-suspended');
+
+          const info = document.createElement('div');
+          info.className = 'admin-user-info';
+          const titleLine = document.createElement('div');
+          titleLine.className = 'admin-user-title';
+          const nameEl = document.createElement('strong');
+          nameEl.textContent = u.displayName || u.username;
+          const uname = document.createElement('span');
+          uname.className = 'admin-user-handle';
+          uname.textContent = '@' + u.username;
+          const roleBadge = document.createElement('span');
+          roleBadge.className = 'admin-badge ' + (u.role === 'admin' ? 'is-admin' : 'is-user');
+          roleBadge.textContent = u.isOwner ? 'Super Admin' : (u.role === 'admin' ? 'Admin' : 'User');
+          const statusBadge = document.createElement('span');
+          statusBadge.className = 'admin-badge ' + (u.active ? 'is-active' : 'is-paused');
+          statusBadge.textContent = u.active ? 'Active' : 'Suspended';
+          titleLine.append(nameEl, uname, roleBadge, statusBadge);
+
+          const meta = document.createElement('div');
+          meta.className = 'admin-user-meta';
+          const lastLogin = u.lastLoginAt
+            ? new Date(u.lastLoginAt).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+            : 'Never logged in';
+          meta.textContent = `Last login: ${lastLogin}${u.lastLoginDevice ? ' (' + u.lastLoginDevice + ')' : ''}`;
+          info.append(titleLine, meta);
+
+          const acts = document.createElement('div');
+          acts.className = 'admin-user-actions';
+
+          const resetBtn = document.createElement('button');
+          resetBtn.type = 'button';
+          resetBtn.className = 'admin-act-btn';
+          resetBtn.textContent = '🔑 Reset Pass';
+          resetBtn.onclick = async () => {
+            const np = prompt(`Enter new password for @${u.username} (min. 8 characters):`);
+            if (np === null) return;
+            if (np.trim().length < 8) { alert('Password must be at least 8 characters.'); return; }
+            const r = await window.fetch('/api/admin/users/' + encodeURIComponent(u.id), {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'same-origin',
+              body: JSON.stringify({ password: np.trim() })
+            });
+            const d = await r.json().catch(() => ({}));
+            if (msgEl) {
+              msgEl.className = 'pin-msg ' + (r.ok ? 'success' : 'error');
+              msgEl.textContent = r.ok ? `✓ Password reset for @${u.username}` : (d.message || 'Failed');
+            }
+          };
+          acts.append(resetBtn);
+
+          if (!u.isOwner) {
+            const toggleBtn = document.createElement('button');
+            toggleBtn.type = 'button';
+            toggleBtn.className = 'admin-act-btn';
+            toggleBtn.textContent = u.active ? '⏸ Suspend' : '▶ Activate';
+            toggleBtn.onclick = async () => {
+              const r = await window.fetch('/api/admin/users/' + encodeURIComponent(u.id), {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'same-origin',
+                body: JSON.stringify({ active: !u.active })
+              });
+              const d = await r.json().catch(() => ({}));
+              if (r.ok) loadAdminUsers();
+              else if (msgEl) { msgEl.className = 'pin-msg error'; msgEl.textContent = d.message || 'Failed'; }
+            };
+
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'admin-act-btn is-danger';
+            delBtn.textContent = '🗑 Delete';
+            delBtn.onclick = async () => {
+              const ok = typeof window.ui_confirm === 'function'
+                ? await window.ui_confirm(`Delete @${u.username} and ALL their Hisaab data permanently?`)
+                : confirm(`Delete @${u.username} and ALL their Hisaab data permanently?`);
+              if (!ok) return;
+              const r = await window.fetch('/api/admin/users/' + encodeURIComponent(u.id), {
+                method: 'DELETE',
+                credentials: 'same-origin'
+              });
+              const d = await r.json().catch(() => ({}));
+              if (r.ok) {
+                if (msgEl) { msgEl.className = 'pin-msg success'; msgEl.textContent = `✓ Deleted @${u.username}`; }
+                loadAdminUsers();
+              } else if (msgEl) {
+                msgEl.className = 'pin-msg error';
+                msgEl.textContent = d.message || 'Could not delete user.';
+              }
+            };
+            acts.append(toggleBtn, delBtn);
+          }
+
+          row.append(info, acts);
+          list.append(row);
+        }
+      } catch (_) {
+        list.textContent = 'Could not load users.';
+      }
+    }
+
+    $('admin-users-btn')?.addEventListener('click', () => {
+      const dlg = $('admin-users-dialog');
+      if (dlg && typeof dlg.showModal === 'function') {
+        if ($('admin-users-msg')) $('admin-users-msg').textContent = '';
+        dlg.showModal();
+        loadAdminUsers();
+      }
+    });
+    $('btn-close-admin-users')?.addEventListener('click', () => $('admin-users-dialog')?.close());
+    $('admin-create-user-form')?.addEventListener('submit', async e => {
+      e.preventDefault();
+      const msgEl = $('admin-users-msg');
+      const displayName = ($('new-user-display')?.value || '').trim();
+      const username = ($('new-user-username')?.value || '').trim();
+      const password = ($('new-user-password')?.value || '').trim();
+      const recoveryPin = ($('new-user-pin')?.value || '').trim();
+      const role = $('new-user-role')?.value === 'admin' ? 'admin' : 'user';
+      if (!username || username.length < 3) {
+        if (msgEl) { msgEl.className = 'pin-msg error'; msgEl.textContent = 'Username must be at least 3 characters.'; }
+        return;
+      }
+      if (password.length < 8) {
+        if (msgEl) { msgEl.className = 'pin-msg error'; msgEl.textContent = 'Password must be at least 8 characters.'; }
+        return;
+      }
+      if (recoveryPin && !/^\d{6,8}$/.test(recoveryPin)) {
+        if (msgEl) { msgEl.className = 'pin-msg error'; msgEl.textContent = 'Recovery PIN must be 6 to 8 digits.'; }
+        return;
+      }
+      try {
+        const res = await window.fetch('/api/admin/users', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ displayName, username, password, recoveryPin, role })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.status !== 'ok') {
+          if (msgEl) { msgEl.className = 'pin-msg error'; msgEl.textContent = data.message || 'Could not create user.'; }
+          return;
+        }
+        ['new-user-display', 'new-user-username', 'new-user-password', 'new-user-pin'].forEach(id => { if ($(id)) $(id).value = ''; });
+        if (msgEl) { msgEl.className = 'pin-msg success'; msgEl.textContent = `✓ User @${username} created with private workspace!`; }
+        loadAdminUsers();
+      } catch (_) {
+        if (msgEl) { msgEl.className = 'pin-msg error'; msgEl.textContent = 'Server error while creating user.'; }
+      }
+    });
+
     $('btn-logout-all-devices')?.addEventListener('click', async () => {
       if (!window.location.protocol.startsWith('http')) return;
       const msgEl = $('acc-settings-msg');
@@ -775,6 +959,8 @@
                 saveStoredAuth(auth);
               }
             }
+            currentUserRole = data.role || 'user';
+            updateAdminUiVisibility();
             unlockApp();
           }
         })
