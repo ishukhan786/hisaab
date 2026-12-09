@@ -94,7 +94,9 @@ const ALLOWED_ROOT_FILES = new Set([
   'thermal-print.js',
   'external-backup-ui.js',
   'auth.js',
-  'urdu-amount.js'
+  'urdu-amount.js',
+  'mobile.css',
+  'mobile.js'
 ]);
 
 // Zero-dependency gzip for the text frontend (CSS/JS/HTML). The gzipped buffer is cached

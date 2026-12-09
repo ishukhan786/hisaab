@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <!-- FIX-1 & FIX-2: Hardened CSP with zero unsafe-inline and no http: in connect-src -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https:; object-src 'none'; base-uri 'self';">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
   <link rel="icon" type="image/svg+xml" href="assets/hisaab-logo.svg?v=1.5.14">
   <link rel="alternate icon" href="assets/icon.ico?v=1.5.14">
@@ -21,8 +21,41 @@
   <link rel="stylesheet" href="journal.css?v=1.5.14">
   <link rel="stylesheet" href="khata.css?v=1.5.14">
   <link rel="stylesheet" href="receipt-export.css?v=1.5.14">
+  <link rel="stylesheet" href="mobile.css?v=1.5.14-m1">
 </head>
 <body class="app-shell auth-startup-pending">
+  <!-- Mobile-Only App Bar (hidden on Desktop > 768px & Print) -->
+  <header id="mobile-topbar" class="mobile-topbar no-print" aria-label="موبائل ہیڈر">
+    <div class="m-top-brand">
+      <img class="m-top-logo" src="assets/hisaab-logo.svg?v=1.5.14" width="32" height="32" alt="">
+      <div class="m-top-brand-text">
+        <strong lang="en">Hisaab</strong>
+        <span id="m-save-dot" class="m-save-dot" title="محفوظ ہے" aria-hidden="true"></span>
+      </div>
+    </div>
+    <button id="m-date-pill" type="button" class="m-date-pill" aria-label="تاریخ منتخب کریں">
+      <span aria-hidden="true">📅</span>
+      <span id="m-date-pill-text">آج</span>
+    </button>
+    <div class="m-top-actions">
+      <button id="m-search-toggle" type="button" class="m-icon-btn" aria-label="تلاش کریں" aria-expanded="false">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      </button>
+      <button id="m-filter-open" type="button" class="m-icon-btn" aria-label="فلٹرز اور اختیارات">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="7" y1="12" x2="17" y2="12"/><line x1="10" y1="18" x2="14" y2="18"/></svg>
+      </button>
+      <button id="m-theme-btn" type="button" class="m-icon-btn" aria-label="تھیم تبدیل کریں">
+        <span id="m-theme-icon" aria-hidden="true">🌙</span>
+      </button>
+    </div>
+  </header>
+  <div id="mobile-search-bar" class="mobile-search-bar no-print" hidden>
+    <div class="m-search-input-wrap">
+      <span class="m-search-prefix" aria-hidden="true">🔍</span>
+      <input id="m-search-input" type="search" placeholder="نام، موبائل یا مقام تلاش کریں..." autocomplete="off" aria-label="تلاش کریں">
+      <button id="m-search-clear" type="button" class="m-search-clear" aria-label="تلاش صاف کریں" hidden>✕</button>
+    </div>
+  </div>
   <header class="top-nav no-print">
     <div class="top-nav-start">
       <div class="brand-mini">
@@ -154,6 +187,19 @@
         <button id="quick-print-party-btn" class="tab-quick-print-btn no-print" type="button" title="پرنٹ کریں (Ctrl+P)">🖨 پرنٹ</button>
       </div>
     </div>
+    <!-- Mobile Sticky Compact Totals Bar (hidden on Desktop > 768px & Print) -->
+    <div id="mobile-sticky-summary" class="mobile-sticky-summary no-print" aria-label="فوری مجموعہ">
+      <div class="m-sum-grid">
+        <div class="m-sum-chip m-sum-aed"><span class="m-sum-lbl">درہم</span><strong id="m-sum-aed">0</strong></div>
+        <div class="m-sum-chip m-sum-pkr"><span id="m-sum-lbl-curr" class="m-sum-lbl">روپیہ</span><strong id="m-sum-pkr">0</strong></div>
+        <div class="m-sum-chip m-sum-bal"><span class="m-sum-lbl">بقایا</span><strong id="m-sum-bal">0</strong></div>
+        <div class="m-sum-chip m-sum-cnt"><span class="m-sum-lbl">آرڈرز</span><strong id="m-sum-cnt">0</strong></div>
+      </div>
+      <button id="m-audit-toggle" type="button" class="m-audit-toggle" aria-expanded="false" title="جانچ پڑتال و ریٹ">
+        <span>🔍 جانچ پڑتال</span>
+        <span id="m-audit-pill-badge" class="m-audit-mini-badge">ریٹ</span>
+      </button>
+    </div>
     <!-- Audit & Rate Verification (جانچ پڑتال) — Screen Only (no-print) -->
     <section id="register-audit-panel" class="register-audit-card no-print" aria-label="اندراج جانچ پڑتال">
       <div class="audit-card-header">
@@ -266,6 +312,8 @@
           </tfoot>
         </table>
       </div>
+      <!-- Mobile Expandable Transaction Cards (hidden on Desktop > 768px & Print) -->
+      <div id="mobile-register-cards" class="mobile-register-cards no-print" aria-label="اندراجات کارڈز"></div>
       <div class="paper-foot no-print"><span id="count">0 اندراجات</span><span lang="en">Hisaab · Daily Register</span></div>
     </section>
     <footer class="help help-compact no-print">
@@ -2030,7 +2078,143 @@
   <script src="auth.js?v=1.5.14"></script>
   <script src="urdu-amount.js?v=1.5.14"></script>
   <script src="app.js?v=1.5.14-web1"></script>
+  <!-- Mobile Floating Action Button (FAB) -->
+  <button id="mobile-fab" type="button" class="mobile-fab no-print" aria-label="نیا اندراج شامل کریں" title="نیا اندراج">
+    <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+  </button>
+
+  <!-- Mobile Bottom Navigation Bar (Thumb-Friendly) -->
+  <nav id="mobile-bottom-nav" class="mobile-bottom-nav no-print" aria-label="موبائل نیویگیشن">
+    <button type="button" class="m-nav-item active" data-m-nav="register" aria-current="page">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="7" y1="9" x2="17" y2="9"/><line x1="7" y1="13" x2="13" y2="13"/></svg>
+      <span>رجسٹر</span>
+    </button>
+    <button type="button" class="m-nav-item" data-m-nav="journal">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+      <span>روزنامچہ</span>
+    </button>
+    <button type="button" class="m-nav-item" data-m-nav="khata">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      <span>کھاتے</span>
+    </button>
+    <button type="button" class="m-nav-item" data-m-nav="summary">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+      <span>خلاصہ</span>
+    </button>
+    <button type="button" class="m-nav-item" data-m-nav="more">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/><circle cx="5" cy="12" r="1.5"/></svg>
+      <span>مزید</span>
+    </button>
+  </nav>
+
+  <!-- Mobile Bottom Sheet (Filters & Tools) -->
+  <dialog id="mobile-sheet-dialog" class="mobile-sheet no-print" closedby="any" aria-labelledby="mobile-sheet-title">
+    <div class="m-sheet-handle" aria-hidden="true"></div>
+    <div class="m-sheet-head">
+      <h2 id="mobile-sheet-title">فلٹرز و اختیارات</h2>
+      <button id="m-sheet-close" type="button" class="m-icon-btn" aria-label="بند کریں">✕</button>
+    </div>
+    <div id="m-sheet-filter-pane" class="m-sheet-body">
+      <div class="m-sheet-section">
+        <label class="m-sheet-label" for="m-filter-date">تاریخ منتخب کریں</label>
+        <div class="m-date-row">
+          <button id="m-day-prev" type="button" class="m-btn-soft">پچھلا دن</button>
+          <input id="m-filter-date" type="date" class="m-input">
+          <button id="m-day-next" type="button" class="m-btn-soft">اگلا دن</button>
+        </div>
+        <div class="m-quick-chips">
+          <button id="m-day-today" type="button" class="m-chip-btn">📅 آج</button>
+          <button id="m-party-range-open" type="button" class="m-chip-btn">📆 دورانیہ فلٹر</button>
+          <button id="m-reset-filters-btn" type="button" class="m-chip-btn">🔄 فلٹر صاف کریں</button>
+        </div>
+      </div>
+      <div class="m-sheet-section">
+        <label class="m-sheet-label" for="m-start-serial-input">شروع نمبر شمار</label>
+        <input id="m-start-serial-input" type="text" inputmode="numeric" pattern="[0-9]*" class="m-input" placeholder="1">
+      </div>
+      <div class="m-sheet-section m-sheet-actions-grid">
+        <button id="m-act-print" type="button" class="m-action-tile"><span>🖨</span><strong>پرنٹ / PDF</strong></button>
+        <button id="m-act-excel" type="button" class="m-action-tile"><span>📊</span><strong>Excel ایکسپورٹ</strong></button>
+        <button id="m-act-summary" type="button" class="m-action-tile"><span>📋</span><strong>روزانہ خلاصہ</strong></button>
+        <button id="m-act-parties" type="button" class="m-action-tile"><span>🏢</span><strong>پارٹیاں سنبھالیں</strong></button>
+      </div>
+    </div>
+    <div id="m-sheet-more-pane" class="m-sheet-body" hidden>
+      <div class="m-sheet-actions-grid">
+        <button id="m-more-print" type="button" class="m-action-tile"><span>🖨</span><strong>پرنٹ / PDF</strong></button>
+        <button id="m-more-excel" type="button" class="m-action-tile"><span>📊</span><strong>Excel ایکسپورٹ</strong></button>
+        <button id="m-more-parties" type="button" class="m-action-tile"><span>🏢</span><strong>پارٹیاں سنبھالیں</strong></button>
+        <button id="m-more-backups" type="button" class="m-action-tile"><span>🛡️</span><strong>کلاؤڈ بیک اَپ</strong></button>
+        <button id="m-more-download" type="button" class="m-action-tile"><span>💾</span><strong>بیک اَپ ڈاؤن لوڈ</strong></button>
+        <button id="m-more-restore" type="button" class="m-action-tile"><span>📂</span><strong>بیک اَپ بحال</strong></button>
+        <button id="m-more-account" type="button" class="m-action-tile"><span>👤</span><strong>اکاؤنٹ و پاس ورڈ</strong></button>
+        <button id="m-more-lock" type="button" class="m-action-tile m-action-danger"><span>🔒</span><strong>ایپ لاک کریں</strong></button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Mobile Full-Screen Add / Edit Transaction Modal -->
+  <dialog id="mobile-entry-dialog" class="mobile-entry-modal no-print" closedby="closerequest" aria-labelledby="mobile-entry-title">
+    <form id="mobile-entry-form" method="dialog" novalidate>
+      <header class="m-entry-header">
+        <button id="m-entry-back" type="button" class="m-back-btn" aria-label="واپس جائیں">→</button>
+        <h2 id="mobile-entry-title">نیا اندراج</h2>
+        <button id="m-entry-save-top" type="submit" class="m-save-top-btn">محفوظ کریں</button>
+      </header>
+      <div class="m-entry-body">
+        <div class="m-field">
+          <label for="m-in-branch">پارٹی</label>
+          <select id="m-in-branch" class="m-input"></select>
+        </div>
+        <div class="m-field">
+          <label for="m-in-sender">ارسال کنندہ (بھیجنے والا)</label>
+          <input id="m-in-sender" type="text" class="m-input" placeholder="ارسال کنندہ کا نام..." autocomplete="off">
+        </div>
+        <div class="m-field">
+          <label for="m-in-receiver">وصول کنندہ (لینے والا)</label>
+          <input id="m-in-receiver" type="text" class="m-input" placeholder="وصول کنندہ کا نام..." autocomplete="off">
+        </div>
+        <div class="m-field-row-2">
+          <div class="m-field">
+            <label for="m-in-mobile">موبائل نمبر</label>
+            <input id="m-in-mobile" type="tel" inputmode="tel" dir="ltr" class="m-input" placeholder="03xx-xxxxxxx" autocomplete="off">
+          </div>
+          <div class="m-field">
+            <label for="m-in-place">مقام / شہر</label>
+            <input id="m-in-place" type="text" class="m-input" placeholder="مقام..." autocomplete="off">
+          </div>
+        </div>
+        <div class="m-amounts-card">
+          <div class="m-field-row-2">
+            <div class="m-field">
+              <label for="m-in-aed">درہم (AED)</label>
+              <input id="m-in-aed" type="text" inputmode="numeric" pattern="[0-9,]*" dir="ltr" class="m-input m-input-num" placeholder="0" autocomplete="off">
+            </div>
+            <div class="m-field">
+              <label for="m-in-pkr" id="m-lbl-pkr">روپیہ (PKR)</label>
+              <input id="m-in-pkr" type="text" inputmode="numeric" pattern="[0-9,]*" dir="ltr" class="m-input m-input-num" placeholder="0" autocomplete="off">
+            </div>
+          </div>
+          <div class="m-field-row-2">
+            <div class="m-field">
+              <label for="m-in-balance">بقایا (درہم)</label>
+              <input id="m-in-balance" type="text" inputmode="numeric" pattern="[0-9,]*" dir="ltr" class="m-input m-input-num" placeholder="0" autocomplete="off">
+            </div>
+            <div class="m-field">
+              <label for="m-in-baltype">بقایا تفصیل / نام</label>
+              <input id="m-in-baltype" type="text" class="m-input" placeholder="اختیاری..." autocomplete="off">
+            </div>
+          </div>
+        </div>
+      </div>
+      <footer class="m-entry-footer">
+        <button id="m-entry-submit" type="submit" class="m-btn-primary-full">✓ اندراج محفوظ کریں</button>
+      </footer>
+    </form>
+  </dialog>
+
   <script src="ui.js?v=1.5.14"></script>
+  <script src="mobile.js?v=1.5.14-m1"></script>
 
   <!-- Modern Floating Toast Notification Container (WCAG compliant polite announcer) -->
   <div id="hisaab-toast-container" class="hisaab-toast-container no-print" aria-live="polite"></div>

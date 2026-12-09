@@ -83,6 +83,8 @@
       "receipt-image.html",
       "ui.css",
       "ui.js",
+      "mobile.css",
+      "mobile.js",
       "journal.js",
       "journal.css",
       "khata.js",
