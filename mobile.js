@@ -405,7 +405,22 @@
 
   function triggerAndClose(id) {
     closeSheet();
-    setTimeout(() => $(id)?.click(), 40);
+    setTimeout(() => $(id)?.click(), 120);
+  }
+
+  function triggerActivePrint() {
+    closeSheet();
+    setTimeout(() => {
+      if (document.body.classList.contains('journal-view')) {
+        $('journal-print')?.click();
+      } else if (document.body.classList.contains('khata-view')) {
+        const ledgerView = $('khata-ledger-view');
+        if (ledgerView && !ledgerView.hidden) $('btn-khata-print')?.click();
+        else $('btn-khata-dir-print')?.click();
+      } else {
+        $('print')?.click();
+      }
+    }, 150);
   }
 
   /* ------------------------------------------------------------------------
@@ -669,13 +684,13 @@
     });
     $('m-party-range-open')?.addEventListener('click', () => triggerAndClose('party-date-filter-btn'));
     $('m-reset-filters-btn')?.addEventListener('click', () => triggerAndClose('reset-filters'));
-    $('m-act-print')?.addEventListener('click', () => triggerAndClose('print'));
+    $('m-act-print')?.addEventListener('click', triggerActivePrint);
     $('m-act-excel')?.addEventListener('click', () => triggerAndClose('export-open'));
     $('m-act-summary')?.addEventListener('click', () => triggerAndClose('summary-open'));
     $('m-act-parties')?.addEventListener('click', () => triggerAndClose('manage-branches'));
 
     // More Sheet Controls
-    $('m-more-print')?.addEventListener('click', () => triggerAndClose('print'));
+    $('m-more-print')?.addEventListener('click', triggerActivePrint);
     $('m-more-excel')?.addEventListener('click', () => triggerAndClose('export-open'));
     $('m-more-parties')?.addEventListener('click', () => triggerAndClose('manage-branches'));
     $('m-more-backups')?.addEventListener('click', () => triggerAndClose('manage-backups'));
