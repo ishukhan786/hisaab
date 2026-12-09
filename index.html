@@ -17,7 +17,7 @@
   <!-- localStorage.getItem('hisaab-theme') verification guard preserved -->
   <script src="theme-init.js?v=1.5.14"></script>
   <link rel="stylesheet" href="style.css?v=1.5.14">
-  <link rel="stylesheet" href="ui.css?v=1.5.14">
+  <link rel="stylesheet" href="ui.css?v=1.5.14-sec1">
   <link rel="stylesheet" href="journal.css?v=1.5.14">
   <link rel="stylesheet" href="khata.css?v=1.5.14">
   <link rel="stylesheet" href="receipt-export.css?v=1.5.14">
@@ -1661,11 +1661,11 @@
       <div class="auth-grid-2">
         <div class="auth-field">
           <label for="acc-new-password">New Password (Optional)</label>
-          <input id="acc-new-password" type="password" placeholder="Min. 4 characters">
+          <input id="acc-new-password" type="password" placeholder="Min. 8 characters">
         </div>
         <div class="auth-field">
           <label for="acc-new-pin">New Recovery PIN (Optional)</label>
-          <input id="acc-new-pin" type="password" inputmode="numeric" maxlength="8" placeholder="4 - 8 digits">
+          <input id="acc-new-pin" type="password" inputmode="numeric" maxlength="8" placeholder="6 - 8 digits">
         </div>
       </div>
       <p id="acc-settings-msg" role="status" class="auth-msg"></p>
@@ -1673,6 +1673,17 @@
         <button type="submit" class="primary auth-submit-btn">✓ Save Changes</button>
       </div>
     </form>
+    <section id="acc-security-panel" class="auth-security-panel" hidden>
+      <hr class="auth-field-divider">
+      <div class="auth-security-head">
+        <div>
+          <h3>🛡️ Security &amp; Login Activity</h3>
+          <p class="auth-security-note">Password change automatically logs out all other devices.</p>
+        </div>
+        <button id="btn-logout-all-devices" type="button" class="auth-logout-all-btn">🚪 Logout All Devices</button>
+      </div>
+      <div id="acc-login-history-list" class="auth-history-list" aria-live="polite"></div>
+    </section>
   </dialog>
 
   <!-- Quick Jump Command Palette (Ctrl+K) -->
@@ -2075,7 +2086,7 @@
   <script src="thermal-print.js?v=1.5.14"></script>
   <script src="receipt-png.js?v=1.5.14"></script>
   <script src="external-backup-ui.js?v=1.5.14-web1"></script>
-  <script src="auth.js?v=1.5.14"></script>
+  <script src="auth.js?v=1.5.14-sec1"></script>
   <script src="urdu-amount.js?v=1.5.14"></script>
   <script src="app.js?v=1.5.14-m2"></script>
   <!-- Mobile Floating Action Button (FAB) -->

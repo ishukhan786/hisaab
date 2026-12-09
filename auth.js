@@ -294,9 +294,15 @@
         });
         const result = await response.json().catch(() => ({}));
         if (!response.ok || result.status !== 'ok') {
-          if (errEl) errEl.textContent = response.status === 401 ? 'Invalid username or password.' : 'Login service unavailable.';
+          if (errEl) {
+            errEl.textContent = result.message || (response.status === 429
+              ? 'Too many failed attempts. Please wait 15 minutes.'
+              : response.status === 401
+                ? 'Invalid username or password.'
+                : 'Login service unavailable.');
+          }
           shakeCard('auth-login-card');
-          return { success: false, error: 'invalid_credentials' };
+          return { success: false, error: response.status === 429 ? 'locked' : 'invalid_credentials' };
         }
         if (auth) {
           auth.username = result.username || username;
@@ -524,6 +530,81 @@
       lockApp('App locked by user.');
     });
 
+    async function loadLoginHistory() {
+      const panel = $('acc-security-panel');
+      const list = $('acc-login-history-list');
+      if (!panel || !list) return;
+      if (!window.location.protocol.startsWith('http')) {
+        panel.hidden = true;
+        return;
+      }
+      panel.hidden = false;
+      list.textContent = 'Loading recent login activity…';
+      try {
+        const res = await window.fetch('/api/auth/history', { credentials: 'same-origin' });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.status !== 'ok') {
+          list.textContent = 'Could not load login history.';
+          return;
+        }
+        const items = Array.isArray(data.history) ? data.history.slice(0, 10) : [];
+        if (!items.length) {
+          list.textContent = 'No recent login activity recorded yet.';
+          return;
+        }
+        const badgeMap = {
+          success: { text: '✓ Login', cls: 'ok' },
+          failed: { text: '✕ Failed', cls: 'fail' },
+          locked: { text: '🔒 Locked', cls: 'lock' },
+          'recovery-failed': { text: '✕ PIN Failed', cls: 'fail' },
+          'recovery-locked': { text: '🔒 PIN Locked', cls: 'lock' },
+          recovered: { text: '🔑 Recovered', cls: 'info' },
+          'password-changed': { text: '🔑 Updated', cls: 'info' },
+          'logout-all': { text: '🚪 Logout All', cls: 'info' }
+        };
+        list.replaceChildren();
+        for (const item of items) {
+          const row = document.createElement('div');
+          row.className = 'auth-history-row';
+          const b = badgeMap[item.status] || { text: item.status || 'Event', cls: 'info' };
+          const pill = document.createElement('span');
+          pill.className = `auth-hist-badge auth-hist-${b.cls}`;
+          pill.textContent = b.text;
+          const meta = document.createElement('div');
+          meta.className = 'auth-hist-meta';
+          const dev = document.createElement('strong');
+          dev.textContent = `${item.device || 'Device'} · ${item.ip || '—'}`;
+          const when = document.createElement('span');
+          const d = item.at ? new Date(item.at) : null;
+          when.textContent = d && Number.isFinite(d.getTime())
+            ? d.toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+            : '';
+          meta.append(dev, when);
+          row.append(pill, meta);
+          list.append(row);
+        }
+      } catch (_) {
+        list.textContent = 'Could not load login history.';
+      }
+    }
+
+    $('btn-logout-all-devices')?.addEventListener('click', async () => {
+      if (!window.location.protocol.startsWith('http')) return;
+      const msgEl = $('acc-settings-msg');
+      const ok = typeof window.ui_confirm === 'function'
+        ? await window.ui_confirm('Log out from ALL devices (including this one)?')
+        : confirm('Log out from ALL devices (including this one)?');
+      if (!ok) return;
+      try {
+        const res = await window.fetch('/api/auth/logout-all', { method: 'POST', credentials: 'same-origin' });
+        if (!res.ok) throw Error('Failed');
+        $('account-settings-dialog')?.close();
+        lockApp('Logged out from all devices.');
+      } catch (_) {
+        if (msgEl) { msgEl.className = 'pin-msg error'; msgEl.textContent = 'Could not revoke sessions. Please try again.'; }
+      }
+    });
+
     $('account-settings-btn')?.addEventListener('click', () => {
       const dialog = $('account-settings-dialog');
       if (dialog && typeof dialog.showModal === 'function') {
@@ -535,6 +616,7 @@
         if ($('acc-new-pin')) $('acc-new-pin').value = '';
         if ($('acc-settings-msg')) $('acc-settings-msg').textContent = '';
         dialog.showModal();
+        loadLoginHistory();
       }
     });
 
@@ -551,12 +633,12 @@
       const msgEl = $('acc-settings-msg');
 
       if (window.location.protocol.startsWith('http')) {
-        if (newPass && newPass.length < 4) {
-          if (msgEl) { msgEl.className = 'pin-msg error'; msgEl.textContent = 'New password must be at least 4 characters.'; }
+        if (newPass && newPass.length < 8) {
+          if (msgEl) { msgEl.className = 'pin-msg error'; msgEl.textContent = 'New password must be at least 8 characters.'; }
           return;
         }
-        if (newPin && !/^\d{4,8}$/.test(newPin)) {
-          if (msgEl) { msgEl.className = 'pin-msg error'; msgEl.textContent = 'New Recovery PIN must be 4 to 8 digits.'; }
+        if (newPin && !/^\d{6,8}$/.test(newPin)) {
+          if (msgEl) { msgEl.className = 'pin-msg error'; msgEl.textContent = 'New Recovery PIN must be 6 to 8 digits.'; }
           return;
         }
         if (!newPass && !newUsername && !newPin) {

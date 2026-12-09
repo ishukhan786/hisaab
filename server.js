@@ -271,15 +271,51 @@ const authUserSchema = new mongoose.Schema({
   passwordSalt: { type: String, required: true },
   recoveryPinHash: { type: String, default: '' },
   recoverySalt: { type: String, default: '' },
+  tokenVersion: { type: Number, default: 1 },
+  failedLoginAttempts: { type: Number, default: 0 },
+  loginLockUntil: { type: Date, default: null },
+  failedRecoveryAttempts: { type: Number, default: 0 },
+  recoveryLockUntil: { type: Date, default: null },
+  loginHistory: { type: Array, default: [] },
   updatedAt: { type: Date, default: Date.now }
 }, { minimize: false });
 const HisaabAuthUser = mongoose.models.HisaabAuthUser || mongoose.model('HisaabAuthUser', authUserSchema);
+
+const LOGIN_MAX_ATTEMPTS = 5;
+const LOGIN_LOCK_MS = 15 * 60 * 1000;
+const RECOVERY_MAX_ATTEMPTS = 3;
+const RECOVERY_LOCK_MS = 30 * 60 * 1000;
+
+function getClientMeta(req) {
+  const fwd = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  const ip = (fwd || req.socket?.remoteAddress || 'unknown').replace(/^::ffff:/, '');
+  const ua = String(req.headers['user-agent'] || '');
+  const os = /Android/i.test(ua) ? 'Android'
+    : /iPhone|iPad|iPod/i.test(ua) ? 'iOS'
+    : /Windows/i.test(ua) ? 'Windows'
+    : /Mac OS X|Macintosh/i.test(ua) ? 'macOS'
+    : /Linux/i.test(ua) ? 'Linux'
+    : 'Unknown OS';
+  const browser = /Edg\//i.test(ua) ? 'Edge'
+    : /Chrome\//i.test(ua) ? 'Chrome'
+    : /Firefox\//i.test(ua) ? 'Firefox'
+    : /Safari\//i.test(ua) ? 'Safari'
+    : 'Browser';
+  return { ip, device: `${os} · ${browser}` };
+}
+
+function appendLoginHistory(user, status, req) {
+  const { ip, device } = getClientMeta(req);
+  const prev = Array.isArray(user.loginHistory) ? user.loginHistory : [];
+  user.loginHistory = [{ at: new Date().toISOString(), status, ip, device }, ...prev].slice(0, 15);
+}
 
 function hashPassword(password, salt) {
   return crypto.pbkdf2Sync(String(password).trim(), String(salt), 120000, 32, 'sha256').toString('hex');
 }
 function signSession(user) {
-  const payload = Buffer.from(JSON.stringify({ sub: String(user._id), username: user.username, exp: Date.now() + 8 * 60 * 60 * 1000 })).toString('base64url');
+  const tv = Number(user.tokenVersion || 1);
+  const payload = Buffer.from(JSON.stringify({ sub: String(user._id), username: user.username, tv, exp: Date.now() + 8 * 60 * 60 * 1000 })).toString('base64url');
   const sig = crypto.createHmac('sha256', AUTH_SECRET).update(payload).digest('base64url');
   return `${payload}.${sig}`;
 }
@@ -302,12 +338,18 @@ async function ensureOwnerUser() {
   if (mongoose.connection.readyState === 1) {
     const existing = await HisaabAuthUser.findOne({ key: 'owner' });
     if (existing) {
+      let dirty = false;
       if (!existing.recoveryPinHash || !existing.recoverySalt) {
         const recSalt = crypto.randomBytes(16).toString('hex');
         existing.recoverySalt = recSalt;
         existing.recoveryPinHash = hashPassword(OWNER_RECOVERY_PIN, recSalt);
-        await existing.save();
+        dirty = true;
       }
+      if (!existing.tokenVersion) {
+        existing.tokenVersion = 1;
+        dirty = true;
+      }
+      if (dirty) await existing.save();
       return existing;
     }
     const salt = crypto.randomBytes(16).toString('hex');
@@ -318,7 +360,13 @@ async function ensureOwnerUser() {
       passwordSalt: salt,
       passwordHash: hashPassword(OWNER_PASSWORD, salt),
       recoverySalt: recSalt,
-      recoveryPinHash: hashPassword(OWNER_RECOVERY_PIN, recSalt)
+      recoveryPinHash: hashPassword(OWNER_RECOVERY_PIN, recSalt),
+      tokenVersion: 1,
+      failedLoginAttempts: 0,
+      loginLockUntil: null,
+      failedRecoveryAttempts: 0,
+      recoveryLockUntil: null,
+      loginHistory: []
     });
   }
   if (!inMemoryOwner) {
@@ -330,7 +378,13 @@ async function ensureOwnerUser() {
       passwordSalt: salt,
       passwordHash: hashPassword(OWNER_PASSWORD, salt),
       recoverySalt: recSalt,
-      recoveryPinHash: hashPassword(OWNER_RECOVERY_PIN, recSalt)
+      recoveryPinHash: hashPassword(OWNER_RECOVERY_PIN, recSalt),
+      tokenVersion: 1,
+      failedLoginAttempts: 0,
+      loginLockUntil: null,
+      failedRecoveryAttempts: 0,
+      recoveryLockUntil: null,
+      loginHistory: []
     };
   }
   return inMemoryOwner;
@@ -338,9 +392,30 @@ async function ensureOwnerUser() {
 function authCookie(res, token) {
   res.setHeader('Set-Cookie', `hisaab_session=${token}; HttpOnly; Path=/; SameSite=Lax; Max-Age=28800${process.env.VERCEL ? '; Secure' : ''}`);
 }
-function requireAuth(req, res, next) {
+function clearAuthCookie(res) {
+  res.setHeader('Set-Cookie', `hisaab_session=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0${process.env.VERCEL ? '; Secure' : ''}`);
+}
+async function verifyActiveSession(req) {
   const session = readSession(req);
-  if (!session) return res.status(401).json({ status: 'unauthorized', message: 'Login required' });
+  if (!session) return null;
+  try {
+    if (mongoose.connection.readyState === 1) {
+      const owner = await HisaabAuthUser.findOne({ key: 'owner' }).select('tokenVersion').lean();
+      if (owner && Number(owner.tokenVersion || 1) !== Number(session.tv || 1)) {
+        return null;
+      }
+    } else if (inMemoryOwner && Number(inMemoryOwner.tokenVersion || 1) !== Number(session.tv || 1)) {
+      return null;
+    }
+  } catch (_) {}
+  return session;
+}
+async function requireAuth(req, res, next) {
+  const session = await verifyActiveSession(req);
+  if (!session) {
+    clearAuthCookie(res);
+    return res.status(401).json({ status: 'unauthorized', message: 'Login required' });
+  }
   req.auth = session;
   next();
 }
@@ -360,9 +435,46 @@ app.post('/api/auth/login', async (req, res) => {
     } catch (_) { }
 
     const user = await ensureOwnerUser();
+    const now = Date.now();
+    if (user.loginLockUntil && new Date(user.loginLockUntil).getTime() > now) {
+      const minsLeft = Math.max(1, Math.ceil((new Date(user.loginLockUntil).getTime() - now) / 60000));
+      return res.status(429).json({
+        status: 'locked',
+        message: `Too many failed attempts. Account locked for ${minsLeft} minute(s).`
+      });
+    }
+
     const candidate = hashPassword(password, user.passwordSalt);
-    const valid = username.toLowerCase() === user.username.toLowerCase() && crypto.timingSafeEqual(Buffer.from(candidate), Buffer.from(user.passwordHash));
-    if (!valid) return res.status(401).json({ status: 'error', message: 'Invalid username or password' });
+    const valid = username.toLowerCase() === user.username.toLowerCase() &&
+      candidate.length === user.passwordHash.length &&
+      crypto.timingSafeEqual(Buffer.from(candidate), Buffer.from(user.passwordHash));
+
+    if (!valid) {
+      const nextFails = Number(user.failedLoginAttempts || 0) + 1;
+      if (nextFails >= LOGIN_MAX_ATTEMPTS) {
+        user.failedLoginAttempts = 0;
+        user.loginLockUntil = new Date(now + LOGIN_LOCK_MS);
+        appendLoginHistory(user, 'locked', req);
+        if (typeof user.save === 'function') await user.save();
+        return res.status(429).json({
+          status: 'locked',
+          message: 'Too many failed attempts. Account locked for 15 minutes.'
+        });
+      }
+      user.failedLoginAttempts = nextFails;
+      appendLoginHistory(user, 'failed', req);
+      if (typeof user.save === 'function') await user.save();
+      const left = LOGIN_MAX_ATTEMPTS - nextFails;
+      return res.status(401).json({
+        status: 'error',
+        message: `Invalid username or password (${left} attempt${left === 1 ? '' : 's'} remaining).`
+      });
+    }
+
+    user.failedLoginAttempts = 0;
+    user.loginLockUntil = null;
+    appendLoginHistory(user, 'success', req);
+    if (typeof user.save === 'function') await user.save();
     authCookie(res, signSession(user));
     res.json({ status: 'ok', username: user.username });
   } catch (error) { res.status(500).json({ status: 'error', message: 'Authentication service unavailable' }); }
@@ -380,11 +492,11 @@ app.post('/api/auth/change-password', requireAuth, async (req, res) => {
     const newUsername = String(req.body?.newUsername || '').trim();
     const newPin = String(req.body?.newPin || '').trim();
     if (!user) return res.status(400).json({ status: 'error', message: 'User account not found.' });
-    if (newPassword && newPassword.length < 4) {
-      return res.status(400).json({ status: 'error', message: 'New password must be at least 4 characters.' });
+    if (newPassword && newPassword.length < 8) {
+      return res.status(400).json({ status: 'error', message: 'New password must be at least 8 characters.' });
     }
-    if (newPin && !/^\d{4,8}$/.test(newPin)) {
-      return res.status(400).json({ status: 'error', message: 'New Recovery PIN must be 4 to 8 digits.' });
+    if (newPin && !/^\d{6,8}$/.test(newPin)) {
+      return res.status(400).json({ status: 'error', message: 'New Recovery PIN must be 6 to 8 digits.' });
     }
     if (!newPassword && !newUsername && !newPin) {
       return res.status(400).json({ status: 'error', message: 'No changes provided.' });
@@ -406,7 +518,11 @@ app.post('/api/auth/change-password', requireAuth, async (req, res) => {
       user.recoverySalt = recSalt;
       user.recoveryPinHash = hashPassword(newPin, recSalt);
     }
+    if (newPassword || newUsername) {
+      user.tokenVersion = Number(user.tokenVersion || 1) + 1;
+    }
     user.updatedAt = new Date();
+    appendLoginHistory(user, 'password-changed', req);
     if (typeof user.save === 'function') {
       await user.save();
     }
@@ -422,30 +538,56 @@ app.post('/api/auth/recover', async (req, res) => {
       }
     } catch (_) { }
     const user = await ensureOwnerUser();
+    const now = Date.now();
+    if (user.recoveryLockUntil && new Date(user.recoveryLockUntil).getTime() > now) {
+      const minsLeft = Math.max(1, Math.ceil((new Date(user.recoveryLockUntil).getTime() - now) / 60000));
+      return res.status(429).json({
+        status: 'locked',
+        message: `Too many failed recovery attempts. Try again in ${minsLeft} minute(s).`
+      });
+    }
     const username = String(req.body?.username || '').trim();
     const pin = String(req.body?.pin || '').trim();
     const newPassword = String(req.body?.newPassword || '').trim();
     if (!username || !pin || !newPassword) {
       return res.status(400).json({ status: 'error', message: 'Please provide username, Recovery PIN, and new password.' });
     }
-    if (newPassword.length < 4) {
-      return res.status(400).json({ status: 'error', message: 'New password must be at least 4 characters.' });
-    }
-    if (username.toLowerCase() !== user.username.toLowerCase()) {
-      return res.status(401).json({ status: 'error', message: 'Username does not match our records.' });
+    if (newPassword.length < 8) {
+      return res.status(400).json({ status: 'error', message: 'New password must be at least 8 characters.' });
     }
     const recSalt = user.recoverySalt || user.passwordSalt;
     const expectedPinHash = user.recoveryPinHash || hashPassword(OWNER_RECOVERY_PIN, recSalt);
     const candidatePinHash = hashPassword(pin, recSalt);
+    const validUser = username.toLowerCase() === user.username.toLowerCase();
     const validPin = candidatePinHash.length === expectedPinHash.length &&
       crypto.timingSafeEqual(Buffer.from(candidatePinHash), Buffer.from(expectedPinHash));
-    if (!validPin) {
-      return res.status(401).json({ status: 'error', message: 'Incorrect Recovery PIN.' });
+    if (!validUser || !validPin) {
+      const nextFails = Number(user.failedRecoveryAttempts || 0) + 1;
+      if (nextFails >= RECOVERY_MAX_ATTEMPTS) {
+        user.failedRecoveryAttempts = 0;
+        user.recoveryLockUntil = new Date(now + RECOVERY_LOCK_MS);
+        appendLoginHistory(user, 'recovery-locked', req);
+        if (typeof user.save === 'function') await user.save();
+        return res.status(429).json({
+          status: 'locked',
+          message: 'Too many failed recovery attempts. Locked for 30 minutes.'
+        });
+      }
+      user.failedRecoveryAttempts = nextFails;
+      appendLoginHistory(user, 'recovery-failed', req);
+      if (typeof user.save === 'function') await user.save();
+      return res.status(401).json({ status: 'error', message: 'Incorrect username or Recovery PIN.' });
     }
     const salt = crypto.randomBytes(16).toString('hex');
     user.passwordSalt = salt;
     user.passwordHash = hashPassword(newPassword, salt);
+    user.failedRecoveryAttempts = 0;
+    user.recoveryLockUntil = null;
+    user.failedLoginAttempts = 0;
+    user.loginLockUntil = null;
+    user.tokenVersion = Number(user.tokenVersion || 1) + 1;
     user.updatedAt = new Date();
+    appendLoginHistory(user, 'recovered', req);
     if (typeof user.save === 'function') {
       await user.save();
     }
@@ -456,12 +598,52 @@ app.post('/api/auth/recover', async (req, res) => {
   }
 });
 app.get('/api/auth/status', async (req, res) => {
-  const session = readSession(req);
+  try {
+    if (process.env.MONGODB_URI || MONGODB_URI) {
+      await connectDb();
+    }
+  } catch (_) {}
+  const session = await verifyActiveSession(req);
+  if (!session) clearAuthCookie(res);
   res.json({ isAuthenticated: !!session, username: session?.username || null });
 });
 app.post('/api/auth/logout', (req, res) => {
-  res.setHeader('Set-Cookie', 'hisaab_session=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0');
+  clearAuthCookie(res);
   res.json({ status: 'ok' });
+});
+app.post('/api/auth/logout-all', requireAuth, async (req, res) => {
+  try {
+    try {
+      if (process.env.MONGODB_URI || MONGODB_URI) {
+        await connectDb();
+      }
+    } catch (_) {}
+    const user = await ensureOwnerUser();
+    user.tokenVersion = Number(user.tokenVersion || 1) + 1;
+    user.updatedAt = new Date();
+    appendLoginHistory(user, 'logout-all', req);
+    if (typeof user.save === 'function') await user.save();
+    clearAuthCookie(res);
+    res.json({ status: 'ok' });
+  } catch (error) {
+    res.status(500).json({ status: 'error', message: 'Could not revoke sessions.' });
+  }
+});
+app.get('/api/auth/history', requireAuth, async (req, res) => {
+  try {
+    try {
+      if (process.env.MONGODB_URI || MONGODB_URI) {
+        await connectDb();
+      }
+    } catch (_) {}
+    const user = await ensureOwnerUser();
+    res.json({
+      status: 'ok',
+      history: Array.isArray(user.loginHistory) ? user.loginHistory : []
+    });
+  } catch (error) {
+    res.status(500).json({ status: 'error', message: 'Could not load login history.' });
+  }
 });
 
 app.use('/api/state', requireAuth);
