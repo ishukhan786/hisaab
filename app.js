@@ -1961,23 +1961,6 @@
   }
   window.addEventListener('scroll', () => { if (!placeSuggestMenu.hidden) hidePlaceSuggestions(); }, true);
   window.addEventListener('resize', () => { if (!placeSuggestMenu.hidden) hidePlaceSuggestions(); });
-  function autoFillFromSender(row, tr) {
-    if (!row.sender.trim() || row.mobile.trim()) return;
-    const sKey = nameKey(row.sender);
-    const minIdx = Math.max(0, state.rows.length - 2500);
-    let prev = null;
-    for (let i = state.rows.length - 1; i >= minIdx; i--) {
-      const r = state.rows[i];
-      if (r.id !== row.id && populated(r) && nameKey(r.sender) === sKey && r.mobile.trim()) { prev = r; break; }
-    }
-    if (prev) {
-      row.mobile = prev.mobile;
-      const mobEl = tr.querySelector('[data-field="mobile"]');
-      if (mobEl) mobEl.value = prev.mobile;
-      markRowDirty(row);
-      save(false, true);
-    }
-  }
   function moveEntryFocus(row, input, backward = false) {
     const controls = tr => Array.from(tr?.querySelectorAll('[data-field]') || []).filter(el => !el.disabled && el.getClientRects().length);
     const curTr = rowNodes.get(row.id);
@@ -2112,7 +2095,6 @@
         if (field === 'place') hidePlaceSuggestions();
         let changed = false;
         if (input._prevVal !== undefined && input._prevVal !== input.value) { recordHistory(row, field, input._prevVal, input.value); input._prevVal = input.value; changed = true; }
-        if (field === 'sender') autoFillFromSender(row, tr);
         if (changed) { markRowDirty(row); save(true, true); }
         else if (unsavedNative && saveDebounceTimer) save(true, true);
       });
@@ -2239,7 +2221,6 @@
               if (s) { s.value = row.balanceType; if (updateBalTypeVis) updateBalTypeVis(); }
             }
             accept();
-            if (field === 'sender') autoFillFromSender(row, tr);
           }
           return;
         }
