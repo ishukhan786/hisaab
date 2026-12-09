@@ -526,8 +526,20 @@
       await executeRecovery(u, pin, np, cnp);
     });
 
+    if (window.location.protocol.startsWith('http')) {
+      const lockBtn = $('lock-app-now-btn');
+      if (lockBtn) lockBtn.textContent = '🚪 لاگ آؤٹ کریں (Logout)';
+      const mLockBtn = $('m-more-lock');
+      if (mLockBtn) {
+        const sp = mLockBtn.querySelector('span');
+        const st = mLockBtn.querySelector('strong');
+        if (sp) sp.textContent = '🚪';
+        if (st) st.textContent = 'لاگ آؤٹ (Logout)';
+      }
+    }
+
     $('lock-app-now-btn')?.addEventListener('click', () => {
-      lockApp('App locked by user.');
+      lockApp(window.location.protocol.startsWith('http') ? 'You have been logged out.' : 'App locked by user.');
     });
 
     async function loadLoginHistory() {
