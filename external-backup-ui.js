@@ -2,6 +2,27 @@
 (() => {
   'use strict';
   const native = window.electronAPI?.externalBackup;
+  const isWebMode = !native && typeof window !== 'undefined' && window.location?.protocol?.startsWith('http');
+  if (isWebMode) {
+    const hideLocalBackupUi = () => {
+      const banner = document.getElementById('external-backup-banner');
+      if (banner) banner.hidden = true;
+      const settings = document.querySelector('.external-backup-settings');
+      if (settings) settings.hidden = true;
+      const warnPill = document.getElementById('backup-error-pill');
+      if (warnPill) warnPill.hidden = true;
+    };
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', hideLocalBackupUi, { once: true });
+    } else {
+      hideLocalBackupUi();
+    }
+    window.HisaabExternalBackup = {
+      save: async () => ({ status: 'disabled' }),
+      init() { hideLocalBackupUi(); }
+    };
+    return;
+  }
   let config = { folder: null, lastSuccess: null }, handle = null, chain = Promise.resolve(), snapshot, working = 0, detectedClouds = [], periodicTimer = null;
   const $ = id => document.getElementById(id);
   const run = fn => { const job = chain.then(fn); chain = job.catch(() => {}); return job; };

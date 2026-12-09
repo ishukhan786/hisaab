@@ -2353,7 +2353,7 @@
 
   /* FIX-12 & FIX-13: bounded flush loop with keepExistingData guard */
   async function flushDiskFileNow() {
-    if (!autoBackupHandle) return false;
+    if (isWebMode || !autoBackupHandle) return false;
     if (diskWriteBusy) { diskWritePending = true; return true; }
     diskWriteBusy = true;
     unsavedDisk = true;
@@ -2387,7 +2387,7 @@
     }
   }
   function scheduleDiskSync() {
-    if (!autoBackupHandle) return;
+    if (isWebMode || !autoBackupHandle) return;
     unsavedDisk = true;
     clearTimeout(diskSyncTimer);
     diskSyncTimer = setTimeout(() => { diskSyncTimer = null; flushDiskFileNow(); }, 120);
@@ -2395,8 +2395,8 @@
   async function executeAutoBackup(isSafety = false) {
     if (isWebMode && !cloudReady) return { status: 'error' };
     const clean = { ...state, rows: state.rows.filter(populated) };
-    await window.HisaabExternalBackup?.save(clean);
-    if (autoBackupHandle && !isSafety) {
+    if (!isWebMode) await window.HisaabExternalBackup?.save(clean);
+    if (!isWebMode && autoBackupHandle && !isSafety) {
       await flushDiskFileNow();
     }
     if (window.electronAPI?.saveAutoBackup) {
@@ -2560,6 +2560,7 @@
   }
   async function openBackupManager() {
     if ($('open-backup-folder-btn')) $('open-backup-folder-btn').hidden = !window.electronAPI?.openBackupsFolder;
+    if (isWebMode && $('backup-legacy-controls')) $('backup-legacy-controls').hidden = true;
     await renderBackupList();
     $('backup-dialog')?.showModal();
   }
@@ -2590,7 +2591,7 @@
     } catch (_) {}
   };
   async function initDiskPersistence() {
-    if (nativeStorage) return;
+    if (nativeStorage || isWebMode) return;
     try { navigator.storage?.persist?.().catch(() => {}); } catch (_) {}
     const handle = await loadDiskHandle();
     if (!handle) return;
