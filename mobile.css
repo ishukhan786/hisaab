@@ -16,7 +16,7 @@
 }
 
 @media print {
-  /* Hide all mobile-only chrome in Print / PDF */
+  /* Hide all mobile-only chrome in Print / PDF; let style.css, ui.css, journal.css & khata.css control exact Desktop A4 print layout */
   .mobile-topbar,
   .mobile-search-bar,
   .mobile-sticky-summary,
@@ -28,254 +28,18 @@
     display: none !important;
   }
 
-  /* Force exact Desktop A4 Print/PDF geometry even when printing from a 360px-430px phone */
   html,
   body.app-shell {
-    width: 100% !important;
-    min-width: 0 !important;
     margin: 0 !important;
     padding: 0 !important;
     background: #ffffff !important;
     color: #000000 !important;
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
   }
 
   .app-shell main {
     margin: 0 !important;
     padding: 0 !important;
     max-width: none !important;
-    width: 100% !important;
-  }
-
-  /* 1. Andraj Register: restore full Desktop A4 landscape header & table */
-  #register-page .paper {
-    display: block !important;
-    background: #ffffff !important;
-    border: 0 !important;
-    border-radius: 0 !important;
-    box-shadow: none !important;
-    padding: 0 !important;
-    margin: 0 !important;
-    overflow: visible !important;
-  }
-
-  #register-page .paper-head {
-    display: grid !important;
-    grid-template-columns: 1fr auto 1fr !important;
-    align-items: center !important;
-    padding: 4px 0 6px !important;
-    margin: 0 0 2px 0 !important;
-    gap: 6px !important;
-    border: 0 !important;
-    overflow: visible !important;
-  }
-
-  #register-page .head-party {
-    grid-column: 1 !important;
-    grid-row: 1 !important;
-    justify-self: start !important;
-  }
-
-  #register-page .head-party #branch-heading {
-    font-size: 16px !important;
-    color: #000000 !important;
-  }
-
-  #register-page .head-center {
-    grid-column: 2 !important;
-    grid-row: 1 !important;
-    width: auto !important;
-  }
-
-  #register-page .date-block {
-    grid-column: 3 !important;
-    grid-row: 1 !important;
-    justify-self: end !important;
-  }
-
-  #register-page .table-wrap {
-    display: block !important;
-    overflow: visible !important;
-    max-height: none !important;
-    width: 100% !important;
-  }
-
-  #register-page .table-wrap table {
-    display: table !important;
-    width: 100% !important;
-    min-width: 0 !important;
-    border-collapse: collapse !important;
-  }
-
-  #register-page .table-wrap thead {
-    display: table-header-group !important;
-  }
-
-  #register-page .table-wrap tbody {
-    display: table-row-group !important;
-  }
-
-  #register-page .table-wrap tfoot {
-    display: table-row-group !important;
-  }
-
-  #register-page .table-wrap tr {
-    display: table-row !important;
-  }
-
-  #register-page .table-wrap th,
-  #register-page .table-wrap td {
-    display: table-cell !important;
-    vertical-align: middle !important;
-  }
-
-  #register-page .table-wrap tr.empty-row,
-  #register-page .table-wrap tr[hidden],
-  #register-page .table-wrap td input,
-  #register-page .table-wrap td textarea,
-  #register-page .table-wrap td select,
-  #register-page .table-wrap .no-print {
-    display: none !important;
-  }
-
-  #register-page .table-wrap .print-value {
-    display: block !important;
-    color: #000000 !important;
-  }
-
-  /* 2. Roznamcha (Journal): restore full Desktop A4 portrait table & 6-card cash summary */
-  #journal-page .journal-card {
-    padding: 0 !important;
-    margin: 0 !important;
-    border: 0 !important;
-    border-radius: 0 !important;
-    box-shadow: none !important;
-    background: #ffffff !important;
-  }
-
-  #journal-page .journal-table-wrap {
-    display: block !important;
-    overflow: visible !important;
-    width: 100% !important;
-  }
-
-  #journal-page .journal-table {
-    display: table !important;
-    width: 100% !important;
-    min-width: 0 !important;
-    border-collapse: collapse !important;
-  }
-
-  #journal-page .journal-table thead {
-    display: table-header-group !important;
-  }
-
-  #journal-page .journal-table tbody,
-  #journal-page .journal-table tfoot {
-    display: table-row-group !important;
-  }
-
-  #journal-page .journal-table tr {
-    display: table-row !important;
-    padding: 0 !important;
-    margin: 0 !important;
-    border-radius: 0 !important;
-    box-shadow: none !important;
-  }
-
-  #journal-page .journal-table th,
-  #journal-page .journal-table td {
-    display: table-cell !important;
-    vertical-align: middle !important;
-    border: 1px solid #99aa9a !important;
-  }
-
-  #journal-page .journal-table td::before {
-    content: none !important;
-    display: none !important;
-  }
-
-  #journal-page .journal-table td.journal-actions-col,
-  #journal-page .journal-table th.journal-actions-th,
-  #journal-page .journal-table .no-print,
-  #journal-page .journal-table td input,
-  #journal-page .journal-table td textarea {
-    display: none !important;
-  }
-
-  #journal-page .cash-summary-grid {
-    grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
-    gap: 5px !important;
-  }
-
-  /* 3. Customers Khata: restore full Desktop A4 portrait statement & directory tables */
-  #khata-page .khata-dir-stats-grid {
-    display: grid !important;
-    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
-    gap: 8px !important;
-  }
-
-  #khata-page .khata-stats-bar {
-    display: grid !important;
-    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-    gap: 8px !important;
-  }
-
-  #khata-page table.khata-dir-table,
-  #khata-page table.khata-table,
-  #khata-page table.khata-temp-table {
-    display: table !important;
-    width: 100% !important;
-    min-width: 0 !important;
-    border-collapse: collapse !important;
-  }
-
-  #khata-page table.khata-dir-table thead,
-  #khata-page table.khata-table thead,
-  #khata-page table.khata-temp-table thead {
-    display: table-header-group !important;
-  }
-
-  #khata-page table.khata-dir-table tbody,
-  #khata-page table.khata-table tbody,
-  #khata-page table.khata-temp-table tbody,
-  #khata-page table.khata-dir-table tfoot,
-  #khata-page table.khata-table tfoot,
-  #khata-page table.khata-temp-table tfoot {
-    display: table-row-group !important;
-  }
-
-  #khata-page table.khata-dir-table tr,
-  #khata-page table.khata-table tr,
-  #khata-page table.khata-temp-table tr {
-    display: table-row !important;
-    padding: 0 !important;
-    margin: 0 !important;
-    border-radius: 0 !important;
-    box-shadow: none !important;
-  }
-
-  #khata-page table.khata-dir-table th,
-  #khata-page table.khata-dir-table td,
-  #khata-page table.khata-table th,
-  #khata-page table.khata-table td,
-  #khata-page table.khata-temp-table th,
-  #khata-page table.khata-temp-table td {
-    display: table-cell !important;
-    vertical-align: middle !important;
-  }
-
-  #khata-page table.khata-table td::before,
-  #khata-page table.khata-dir-table td::before,
-  #khata-page table.khata-temp-table td::before {
-    content: none !important;
-    display: none !important;
-  }
-
-  #khata-page .no-print,
-  #khata-page button {
-    display: none !important;
   }
 }
 
