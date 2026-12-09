@@ -1,6 +1,12 @@
 {
   "version": 2,
   "outputDirectory": ".",
+  "crons": [
+    {
+      "path": "/api/keepalive",
+      "schedule": "0 6 * * 1"
+    }
+  ],
   "rewrites": [
     {
       "source": "/api/(.*)",

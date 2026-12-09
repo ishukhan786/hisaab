@@ -174,6 +174,27 @@ app.get('/api/health', (req, res) => {
   });
 });
 
+// 1b. MongoDB Atlas Keep-Alive (Triggered by Vercel Weekly Cron to prevent M0 60-day auto-pause)
+app.get('/api/keepalive', async (req, res) => {
+  const cronSecret = String(process.env.CRON_SECRET || '').trim();
+  if (cronSecret && req.headers.authorization !== `Bearer ${cronSecret}`) {
+    return res.status(401).json({ status: 'unauthorized' });
+  }
+  try {
+    await connectDb();
+    await mongoose.connection.db.admin().ping();
+    await HisaabState.estimatedDocumentCount();
+    res.json({
+      status: 'ok',
+      mongodb: 'alive',
+      timestamp: new Date().toISOString()
+    });
+  } catch (err) {
+    console.error('MongoDB keepalive failed:', err.message);
+    res.status(500).json({ status: 'error', mongodb: 'unreachable' });
+  }
+});
+
 // Database auto-connection middleware for state and backup endpoints only
 const DB_REQUIRED_ROUTES = new Set(['/api/state', '/api/save', '/api/backup', '/api/backups']);
 app.use(async (req, res, next) => {
