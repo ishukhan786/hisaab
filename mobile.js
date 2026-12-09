@@ -648,13 +648,15 @@
       if (document.body.classList.contains('khata-view')) {
         const ledgerView = $('khata-ledger-view');
         if (ledgerView && !ledgerView.hidden) {
-          const inp = ledgerView.querySelector('#khata-ledger-rows tr:last-child input[type="text"], #khata-ledger-rows tr:last-child textarea');
+          const inp = ledgerView.querySelector('#khata-rows tr:last-child input[type="text"], #khata-rows tr:last-child textarea');
           if (inp) {
             inp.scrollIntoView({ behavior: 'smooth', block: 'center' });
             setTimeout(() => inp.focus(), 200);
           }
         } else {
-          $('btn-khata-new')?.click();
+          const tempSec = $('khata-temp-section');
+          if (tempSec && !tempSec.hidden) $('btn-temp-add')?.click();
+          else $('btn-new-khata-top')?.click();
         }
         return;
       }

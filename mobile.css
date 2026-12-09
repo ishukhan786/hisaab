@@ -210,15 +210,20 @@
   }
 
   /* 3. Customers Khata: restore full Desktop A4 portrait statement & directory tables */
-  #khata-page .khata-dir-stats,
-  #khata-page .khata-ledger-stats {
+  #khata-page .khata-dir-stats-grid {
     display: grid !important;
     grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
     gap: 8px !important;
   }
 
+  #khata-page .khata-stats-bar {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+
   #khata-page table.khata-dir-table,
-  #khata-page table.khata-ledger-table,
+  #khata-page table.khata-table,
   #khata-page table.khata-temp-table {
     display: table !important;
     width: 100% !important;
@@ -227,22 +232,22 @@
   }
 
   #khata-page table.khata-dir-table thead,
-  #khata-page table.khata-ledger-table thead,
+  #khata-page table.khata-table thead,
   #khata-page table.khata-temp-table thead {
     display: table-header-group !important;
   }
 
   #khata-page table.khata-dir-table tbody,
-  #khata-page table.khata-ledger-table tbody,
+  #khata-page table.khata-table tbody,
   #khata-page table.khata-temp-table tbody,
   #khata-page table.khata-dir-table tfoot,
-  #khata-page table.khata-ledger-table tfoot,
+  #khata-page table.khata-table tfoot,
   #khata-page table.khata-temp-table tfoot {
     display: table-row-group !important;
   }
 
   #khata-page table.khata-dir-table tr,
-  #khata-page table.khata-ledger-table tr,
+  #khata-page table.khata-table tr,
   #khata-page table.khata-temp-table tr {
     display: table-row !important;
     padding: 0 !important;
@@ -253,12 +258,19 @@
 
   #khata-page table.khata-dir-table th,
   #khata-page table.khata-dir-table td,
-  #khata-page table.khata-ledger-table th,
-  #khata-page table.khata-ledger-table td,
+  #khata-page table.khata-table th,
+  #khata-page table.khata-table td,
   #khata-page table.khata-temp-table th,
   #khata-page table.khata-temp-table td {
     display: table-cell !important;
     vertical-align: middle !important;
+  }
+
+  #khata-page table.khata-table td::before,
+  #khata-page table.khata-dir-table td::before,
+  #khata-page table.khata-temp-table td::before {
+    content: none !important;
+    display: none !important;
   }
 
   #khata-page .no-print,
@@ -1054,109 +1066,810 @@
   }
 
   /* ------------------------------------------------------------------------
-     6. CUSTOMERS KHATA MOBILE LAYOUT
+     6. CUSTOMERS KHATA — COMPLETE MOBILE-FIRST REDESIGN (<= 768px ONLY)
      ------------------------------------------------------------------------ */
-  #khata-page .khata-dir-stats,
-  #khata-page .khata-ledger-stats {
-    display: grid !important;
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    gap: 8px !important;
+  #khata-page .khata-card {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
   }
 
-  #khata-page .khata-dir-toolbar,
-  #khata-page .khata-ledger-header {
+  /* Screen 1: Directory Header Card */
+  #khata-page .khata-dir-header-card {
+    display: flex !important;
     flex-direction: column !important;
     align-items: stretch !important;
     gap: 10px !important;
+    padding: 12px !important;
+    margin-bottom: 10px !important;
+    border-radius: var(--m-radius-lg) !important;
+    background: var(--m-surface) !important;
+    border: 1px solid var(--m-border) !important;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04) !important;
   }
 
-  #khata-page .khata-filter-tabs,
-  #khata-page .khata-segmented-tabs {
+  #khata-page .khata-dir-header-start {
+    display: flex !important;
+    align-items: center !important;
+    gap: 10px !important;
+  }
+
+  #khata-page .khata-dir-main-title {
+    font-size: 17px !important;
+    margin: 0 !important;
+  }
+
+  #khata-page .khata-dir-main-subtitle {
+    font-size: 12px !important;
+    margin: 2px 0 0 !important;
+  }
+
+  #khata-page .khata-dir-search-wrap {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+  }
+
+  #khata-page .khata-dir-search-wrap .khata-search-input {
+    width: 100% !important;
+    min-height: 44px !important;
+    font-size: 14.5px !important;
+    border-radius: 12px !important;
+  }
+
+  #khata-page .khata-dir-header-actions {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+    width: 100% !important;
+  }
+
+  #khata-page .khata-dir-header-actions .btn-khata-action {
+    min-height: 44px !important;
+    font-size: 12.5px !important;
+    justify-content: center !important;
+    padding: 6px 8px !important;
+    border-radius: 11px !important;
+  }
+
+  #khata-page .khata-dir-header-actions #btn-new-khata-top {
+    grid-column: 1 / -1 !important;
+    min-height: 46px !important;
+    font-size: 14px !important;
+    justify-content: center !important;
+    border-radius: 12px !important;
+  }
+
+  /* Directory 2x2 KPI Stats Grid */
+  #khata-page .khata-dir-stats-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+    margin-bottom: 10px !important;
+  }
+
+  #khata-page .khata-dir-stats-grid .khata-stat-box {
+    padding: 10px 12px !important;
+    border-radius: 14px !important;
+    min-height: 70px !important;
+  }
+
+  #khata-page .khata-dir-stats-grid .khata-stat-label {
+    font-size: 11.5px !important;
+  }
+
+  #khata-page .khata-dir-stats-grid .khata-stat-val {
+    font-size: 18px !important;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Directory Horizontal Scrollable Filter Tabs */
+  #khata-page .khata-dir-tabs-bar {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+    padding: 0 !important;
+    margin-bottom: 10px !important;
+    background: transparent !important;
+    border: none !important;
+  }
+
+  #khata-page .khata-dir-tabs-group {
     display: flex !important;
     flex-wrap: nowrap !important;
     overflow-x: auto !important;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
     gap: 6px !important;
-    padding-bottom: 4px;
+    padding: 4px !important;
+    border-radius: 14px !important;
+    width: 100% !important;
+    box-sizing: border-box;
   }
 
-  #khata-page .khata-filter-tabs::-webkit-scrollbar,
-  #khata-page .khata-segmented-tabs::-webkit-scrollbar {
+  #khata-page .khata-dir-tabs-group::-webkit-scrollbar {
     display: none;
   }
 
-  #khata-page .khata-filter-tabs button,
-  #khata-page .khata-segmented-tabs button {
+  #khata-page .khata-dir-tab {
     flex: 0 0 auto !important;
-    min-height: 42px !important;
+    min-height: 40px !important;
+    padding: 6px 12px !important;
     white-space: nowrap !important;
+    font-size: 12.5px !important;
   }
 
-  #khata-page .khata-dir-table-wrap,
-  #khata-page .khata-ledger-table-wrap {
+  #khata-page .khata-dir-filter-info {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 6px !important;
+    width: 100% !important;
+  }
+
+  #khata-page .khata-sort-wrap {
+    width: 100% !important;
+    min-height: 44px !important;
+    border-radius: 11px !important;
+  }
+
+  #khata-page .khata-sort-select {
+    width: 100% !important;
+    min-height: 42px !important;
+    font-size: 13.5px !important;
+  }
+
+  #khata-page .khata-dir-filter-desc {
+    font-size: 12px !important;
+    text-align: right;
+  }
+
+  /* Directory Table -> Clean Customer Cards */
+  #khata-page .khata-dir-table-wrap {
     overflow: visible !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
   }
 
   #khata-page table.khata-dir-table,
   #khata-page table.khata-dir-table tbody,
-  #khata-page table.khata-ledger-table,
-  #khata-page table.khata-ledger-table tbody {
+  #khata-page table.khata-dir-table tfoot {
     display: block !important;
     width: 100% !important;
     min-width: 0 !important;
   }
 
-  #khata-page table.khata-dir-table thead,
-  #khata-page table.khata-ledger-table thead {
+  #khata-page table.khata-dir-table thead {
     display: none !important;
   }
 
-  #khata-page table.khata-dir-table tbody tr,
-  #khata-page table.khata-ledger-table tbody tr {
+  #khata-page table.khata-dir-table tbody tr {
+    display: grid !important;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 6px 10px;
+    padding: 12px 14px !important;
+    margin-bottom: 10px !important;
+    border-radius: var(--m-radius-lg) !important;
+    border: 1px solid var(--m-border) !important;
+    background: var(--m-surface) !important;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04) !important;
+  }
+
+  #khata-page table.khata-dir-table tbody td {
+    display: flex !important;
+    align-items: center;
+    border: none !important;
+    padding: 0 !important;
+    width: auto !important;
+    min-width: 0 !important;
+    background: transparent !important;
+  }
+
+  /* Hide serial # cell on mobile cards to keep them uncluttered */
+  #khata-page table.khata-dir-table tbody td:nth-child(1) {
+    display: none !important;
+  }
+
+  /* Customer Name (col 3) -> Row 1 Right */
+  #khata-page table.khata-dir-table tbody td:nth-child(3) {
+    grid-column: 1;
+    grid-row: 1;
+    font-size: 15.5px !important;
+    font-weight: 800 !important;
+    color: var(--m-text);
+  }
+
+  /* Account Code (col 2) -> Row 1 Left */
+  #khata-page table.khata-dir-table tbody td:nth-child(2) {
+    grid-column: 2;
+    grid-row: 1;
+    justify-content: flex-end;
+    font-size: 12px !important;
+    font-weight: 700;
+    color: var(--m-muted);
+  }
+
+  /* Mobile Number (col 4) -> Row 2 Full */
+  #khata-page table.khata-dir-table tbody td:nth-child(4) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    font-size: 12.5px !important;
+    color: var(--m-muted);
+  }
+
+  /* Balance (col 5) -> Row 3 Right */
+  #khata-page table.khata-dir-table tbody td:nth-child(5) {
+    grid-column: 1;
+    grid-row: 3;
+    padding-top: 8px !important;
+    border-top: 1px dashed var(--m-border) !important;
+    font-size: 16px !important;
+    font-weight: 800 !important;
+    justify-content: flex-start !important;
+    gap: 8px;
+  }
+
+  /* Action Eye Button (col 6) -> Row 3 Left */
+  #khata-page table.khata-dir-table tbody td:nth-child(6) {
+    grid-column: 2;
+    grid-row: 3;
+    padding-top: 8px !important;
+    border-top: 1px dashed var(--m-border) !important;
+    justify-content: flex-end !important;
+  }
+
+  #khata-page table.khata-dir-table tbody td:nth-child(6) button {
+    min-width: 44px !important;
+    min-height: 44px !important;
+    border-radius: 11px !important;
+  }
+
+  /* Directory Footer Total Card */
+  #khata-page table.khata-dir-table tfoot tr {
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 14px !important;
+    border-radius: var(--m-radius-md) !important;
+    background: var(--m-surface) !important;
+    border: 1px solid var(--m-border) !important;
+  }
+
+  #khata-page table.khata-dir-table tfoot td {
+    display: inline-flex !important;
+    border: none !important;
+    padding: 0 !important;
+  }
+
+  #khata-page table.khata-dir-table tfoot td.no-print {
+    display: none !important;
+  }
+
+  /* Temporary Ledger Mobile Layout (#khata-temp-section) */
+  #khata-page .khata-temp-summary {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+
+  #khata-page .khata-temp-summary .khata-temp-stat.is-pending {
+    grid-column: 1 / -1;
+  }
+
+  #khata-page .khata-temp-toolbar,
+  #khata-page .khata-temp-toolbar-start,
+  #khata-page .khata-temp-toolbar-end {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+    width: 100% !important;
+  }
+
+  #khata-page .khata-temp-toolbar-end {
+    flex-direction: row !important;
+  }
+
+  #khata-page .khata-temp-toolbar-end button {
+    flex: 1;
+    min-height: 44px !important;
+  }
+
+  #khata-page .khata-temp-pills {
+    display: flex !important;
+    gap: 6px !important;
+    width: 100% !important;
+  }
+
+  #khata-page .khata-temp-pills button {
+    flex: 1;
+    min-height: 42px !important;
+  }
+
+  #khata-page .khata-temp-table-wrap {
+    overflow: visible !important;
+  }
+
+  #khata-page table.khata-temp-table,
+  #khata-page table.khata-temp-table tbody,
+  #khata-page table.khata-temp-table tfoot {
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  #khata-page table.khata-temp-table thead {
+    display: none !important;
+  }
+
+  #khata-page table.khata-temp-table tbody tr {
     display: grid !important;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
     padding: 12px !important;
     margin-bottom: 10px !important;
-    border-radius: var(--m-radius-md) !important;
+    border-radius: var(--m-radius-lg) !important;
     border: 1px solid var(--m-border) !important;
     background: var(--m-surface) !important;
-    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
   }
 
-  #khata-page table.khata-dir-table tbody td,
-  #khata-page table.khata-ledger-table tbody td {
+  #khata-page table.khata-temp-table tbody td {
     display: flex !important;
     flex-direction: column;
+    gap: 2px;
+    border: none !important;
+    padding: 0 !important;
+    width: auto !important;
+    text-align: right !important;
+  }
+
+  #khata-page table.khata-temp-table tbody td:nth-child(1) { display: none !important; }
+  #khata-page table.khata-temp-table tbody td:nth-child(3) { grid-column: 1 / -1; font-size: 15px; font-weight: 800; }
+  #khata-page table.khata-temp-table tbody td:nth-child(5) { grid-column: 1 / -1; font-size: 13px; color: var(--m-muted); }
+  #khata-page table.khata-temp-table tbody td:nth-child(6)::before { content: "کل رقم"; font-size: 11px; color: var(--m-muted); }
+  #khata-page table.khata-temp-table tbody td:nth-child(7)::before { content: "وصول / ادا"; font-size: 11px; color: var(--m-primary); }
+  #khata-page table.khata-temp-table tbody td:nth-child(8)::before { content: "باقی رقم"; font-size: 11px; color: var(--m-danger); }
+  #khata-page table.khata-temp-table tbody td:nth-child(10) {
+    grid-column: 1 / -1;
+    flex-direction: row !important;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-top: 8px !important;
+    border-top: 1px dashed var(--m-border) !important;
+  }
+
+  /* ------------------------------------------------------------------------
+     Screen 2: INDIVIDUAL CUSTOMER LEDGER VIEW (#khata-ledger-view)
+     ------------------------------------------------------------------------ */
+  #khata-page .khata-topbar {
+    display: grid !important;
+    grid-template-columns: 1fr auto !important;
+    gap: 8px !important;
+    padding: 10px !important;
+    margin-bottom: 10px !important;
+    border-radius: var(--m-radius-lg) !important;
+    background: var(--m-surface) !important;
+    border: 1px solid var(--m-border) !important;
+  }
+
+  #khata-page .khata-top-back-wrap {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  #khata-page #btn-khata-directory {
+    min-height: 44px !important;
+    width: 100%;
+    justify-content: flex-start !important;
+    border-radius: 11px !important;
+  }
+
+  #khata-page .khata-top-actions {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  #khata-page #btn-new-khata-ledger {
+    min-height: 44px !important;
+    border-radius: 11px !important;
+    padding: 0 12px !important;
+  }
+
+  #khata-page .khata-topbar .khata-search-wrap {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    width: 100% !important;
+    max-width: none !important;
+  }
+
+  #khata-page .khata-topbar .khata-search-input {
+    min-height: 44px !important;
+    width: 100% !important;
+  }
+
+  /* Customer Profile & 3-Column Stats */
+  #khata-page .khata-profile-card {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 12px !important;
+    padding: 12px !important;
+    margin-bottom: 10px !important;
+    border-radius: var(--m-radius-lg) !important;
+    background: var(--m-surface) !important;
+    border: 1px solid var(--m-border) !important;
+  }
+
+  #khata-page .khata-profile-title-row {
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+
+  #khata-page .khata-customer-name {
+    font-size: 18px !important;
+    margin: 0 !important;
+  }
+
+  #khata-page .khata-profile-details {
+    flex-wrap: wrap !important;
+    gap: 8px 14px !important;
+    font-size: 12.5px !important;
+  }
+
+  #khata-page .khata-stats-bar {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+    width: 100% !important;
+  }
+
+  #khata-page .khata-stats-bar .khata-stat-box {
+    padding: 8px 6px !important;
+    border-radius: 12px !important;
+    text-align: center !important;
+    min-width: 0 !important;
+  }
+
+  #khata-page .khata-stats-bar .khata-stat-label {
+    font-size: 10.5px !important;
+  }
+
+  #khata-page .khata-stats-bar .khata-stat-val {
+    font-size: 15px !important;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Actions Bar & Date Filter */
+  #khata-page .khata-actions-bar {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+    padding: 10px !important;
+    margin-bottom: 10px !important;
+    border-radius: var(--m-radius-lg) !important;
+    background: var(--m-surface) !important;
+    border: 1px solid var(--m-border) !important;
+  }
+
+  #khata-page .khata-actions-group {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 6px !important;
+  }
+
+  #khata-page .khata-actions-group::-webkit-scrollbar {
+    display: none;
+  }
+
+  #khata-page .khata-actions-group button {
+    flex: 0 0 auto !important;
+    min-height: 42px !important;
+    white-space: nowrap !important;
+    font-size: 12.5px !important;
+    padding: 0 12px !important;
+    border-radius: 10px !important;
+  }
+
+  #khata-page .khata-font-control {
+    display: none !important;
+  }
+
+  #khata-page .khata-date-filter-group {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+    padding-top: 8px !important;
+    border-top: 1px dashed var(--m-border) !important;
+  }
+
+  #khata-page .khata-filter-title {
+    grid-column: 1 / -1;
+    font-size: 12px !important;
+    font-weight: 700;
+  }
+
+  #khata-page .khata-filter-input-wrap {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 3px !important;
+  }
+
+  #khata-page .khata-filter-date-input {
+    width: 100% !important;
+    min-height: 42px !important;
+    border-radius: 10px !important;
+  }
+
+  #khata-page #btn-khata-filter-today,
+  #khata-page #btn-khata-filter-clear {
+    min-height: 42px !important;
+    border-radius: 10px !important;
+  }
+
+  /* Entry Search, Type Pills & Quick Tags */
+  #khata-page .khata-entry-toolbar {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+    padding: 10px !important;
+    margin-bottom: 10px !important;
+    border-radius: var(--m-radius-lg) !important;
+    background: var(--m-surface) !important;
+    border: 1px solid var(--m-border) !important;
+  }
+
+  #khata-page .khata-entry-type-pills {
+    display: flex !important;
+    gap: 6px !important;
+    width: 100% !important;
+  }
+
+  #khata-page .khata-entry-type-pills button {
+    flex: 1 !important;
+    min-height: 40px !important;
+  }
+
+  #khata-page .khata-quick-tags {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    scrollbar-width: none;
+    gap: 6px !important;
+    align-items: center;
+  }
+
+  #khata-page .khata-quick-tags::-webkit-scrollbar { display: none; }
+
+  #khata-page .khata-quick-tag {
+    flex: 0 0 auto !important;
+    min-height: 36px !important;
+    padding: 0 12px !important;
+  }
+
+  /* Ledger Table (.khata-table) -> Clean Stacked Transaction Cards */
+  #khata-page .khata-table-wrap {
+    overflow: visible !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+
+  #khata-page table.khata-table,
+  #khata-page table.khata-table tbody,
+  #khata-page table.khata-table tfoot {
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  #khata-page table.khata-table thead,
+  #khata-page table.khata-table tr.khata-totals-gap {
+    display: none !important;
+  }
+
+  /* Opening Balance Card */
+  #khata-page tr#khata-opening-row {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px;
+    padding: 10px 14px !important;
+    margin-bottom: 10px !important;
+    border-radius: var(--m-radius-md) !important;
+    border: 1px solid var(--m-border) !important;
+    background: var(--m-primary-soft) !important;
+  }
+
+  #khata-page tr#khata-opening-row td {
+    display: inline-flex !important;
+    border: none !important;
+    padding: 0 !important;
+    width: auto !important;
+  }
+
+  #khata-page tr#khata-opening-row td.td-serial,
+  #khata-page tr#khata-opening-row td.td-date,
+  #khata-page tr#khata-opening-row td.td-banam,
+  #khata-page tr#khata-opening-row td.td-jama,
+  #khata-page tr#khata-opening-row td.td-delete {
+    display: none !important;
+  }
+
+  #khata-page tr#khata-opening-row td.td-detail {
+    font-size: 13.5px !important;
+    font-weight: 800 !important;
+    color: var(--m-primary) !important;
+  }
+
+  #khata-page tr#khata-opening-row td.td-baqaya {
+    font-size: 15px !important;
+    font-weight: 800 !important;
+  }
+
+  /* Individual Ledger Entry Cards */
+  #khata-page tbody#khata-rows tr {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 12px !important;
+    margin-bottom: 10px !important;
+    border-radius: var(--m-radius-lg) !important;
+    border: 1px solid var(--m-border) !important;
+    background: var(--m-surface) !important;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04) !important;
+  }
+
+  #khata-page tbody#khata-rows td {
+    display: flex !important;
+    flex-direction: column;
+    gap: 3px;
     border: none !important;
     padding: 0 !important;
     width: auto !important;
     min-width: 0 !important;
+    background: transparent !important;
+    text-align: right !important;
   }
 
-  #khata-page table.khata-dir-table tbody td:nth-child(3),
-  #khata-page table.khata-ledger-table tbody td:nth-child(3) {
+  /* Serial + Date top row */
+  #khata-page tbody#khata-rows td:nth-child(1) {
+    grid-column: 1;
+    grid-row: 1;
+    flex-direction: row !important;
+    align-items: center;
+    font-size: 12.5px !important;
+    font-weight: 800;
+    color: var(--m-primary);
+  }
+
+  #khata-page tbody#khata-rows td:nth-child(2) {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  /* Detail full width row */
+  #khata-page tbody#khata-rows td:nth-child(3) {
     grid-column: 1 / -1;
-    font-size: 15px;
-    font-weight: 700;
+    grid-row: 2;
   }
 
-  #khata-page table.khata-ledger-table tbody td input,
-  #khata-page table.khata-ledger-table tbody td textarea {
+  /* Banam & Jama side-by-side */
+  #khata-page tbody#khata-rows td:nth-child(4) {
+    grid-column: 1;
+    grid-row: 3;
+  }
+
+  #khata-page tbody#khata-rows td:nth-child(4)::before {
+    content: "بنام (لینا ہے)";
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--m-danger);
+  }
+
+  #khata-page tbody#khata-rows td:nth-child(5) {
+    grid-column: 2;
+    grid-row: 3;
+  }
+
+  #khata-page tbody#khata-rows td:nth-child(5)::before {
+    content: "جمع (دینا ہے)";
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--m-primary);
+  }
+
+  /* Running Balance + Edit/Delete bottom bar */
+  #khata-page tbody#khata-rows td:nth-child(6) {
+    grid-column: 1;
+    grid-row: 4;
+    padding-top: 8px !important;
+    border-top: 1px dashed var(--m-border) !important;
+    justify-content: center;
+  }
+
+  #khata-page tbody#khata-rows td:nth-child(6)::before {
+    content: "بقایا";
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--m-muted);
+  }
+
+  #khata-page tbody#khata-rows td:nth-child(7) {
+    grid-column: 2;
+    grid-row: 4;
+    flex-direction: row !important;
+    align-items: center;
+    justify-content: flex-end !important;
+    gap: 6px;
+    padding-top: 8px !important;
+    border-top: 1px dashed var(--m-border) !important;
+  }
+
+  #khata-page tbody#khata-rows td input,
+  #khata-page tbody#khata-rows td textarea {
+    width: 100% !important;
     min-height: 44px !important;
-    border-radius: 10px !important;
     padding: 8px 10px !important;
+    border-radius: 10px !important;
     border: 1px solid var(--m-border) !important;
     background: var(--m-bg) !important;
-    width: 100% !important;
+    color: var(--m-text) !important;
+    font-size: 14.5px !important;
+    box-sizing: border-box;
   }
 
-  #khata-page button,
-  #khata-page input,
-  #khata-page select {
-    min-height: 44px;
+  #khata-page tbody#khata-rows td:nth-child(7) button {
+    min-width: 44px !important;
+    min-height: 44px !important;
+    border-radius: 10px !important;
   }
+
+  /* Ledger Totals Footer Card */
+  #khata-page table.khata-table tfoot tr.khata-totals-row {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    padding: 12px !important;
+    border-radius: var(--m-radius-lg) !important;
+    border: 1px solid var(--m-border) !important;
+    background: var(--m-surface) !important;
+  }
+
+  #khata-page table.khata-table tfoot tr.khata-totals-row th {
+    grid-column: 1 / -1;
+    text-align: right !important;
+    border: none !important;
+    padding: 0 0 6px !important;
+    border-bottom: 1px dashed var(--m-border) !important;
+    font-size: 13.5px !important;
+  }
+
+  #khata-page table.khata-table tfoot tr.khata-totals-row td {
+    display: flex !important;
+    flex-direction: column;
+    align-items: center;
+    border: none !important;
+    padding: 4px 0 0 !important;
+    font-size: 14.5px !important;
+    font-weight: 800 !important;
+  }
+
+  #khata-page table.khata-table tfoot tr.khata-totals-row td:nth-of-type(1)::before { content: "کل بنام"; font-size: 10.5px; color: var(--m-danger); font-weight: 700; }
+  #khata-page table.khata-table tfoot tr.khata-totals-row td:nth-of-type(2)::before { content: "کل جمع"; font-size: 10.5px; color: var(--m-primary); font-weight: 700; }
+  #khata-page table.khata-table tfoot tr.khata-totals-row td:nth-of-type(3)::before { content: "خالص بقایا"; font-size: 10.5px; color: var(--m-muted); font-weight: 700; }
+  #khata-page table.khata-table tfoot tr.khata-totals-row td.no-print { display: none !important; }
 
   /* ------------------------------------------------------------------------
      7. FLOATING ACTION BUTTON (FAB) — RTL Bottom-Left Thumb Zone
