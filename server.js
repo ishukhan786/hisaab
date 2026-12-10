@@ -487,7 +487,49 @@ async function verifyActiveSession(req) {
   } catch (_) {}
   return { ...session, role: session.role || 'user', stateKey: session.stateKey || 'primary' };
 }
+// Mobile app background sync: trusted device token (x-hisaab-sync-token + x-hisaab-username)
+const SYNC_TOKEN = String(process.env.HISAAB_SYNC_TOKEN || '').trim();
+function hasValidSyncToken(req) {
+  if (SYNC_TOKEN.length < 24) return false;
+  const provided = String(req.headers['x-hisaab-sync-token'] || '').trim();
+  if (provided.length !== SYNC_TOKEN.length) return false;
+  return crypto.timingSafeEqual(Buffer.from(provided), Buffer.from(SYNC_TOKEN));
+}
 async function requireAuth(req, res, next) {
+  if (hasValidSyncToken(req)) {
+    const reqUser = String(req.headers['x-hisaab-username'] || '').trim();
+    let stateKey = 'primary';
+    let role = 'admin';
+    let username = reqUser || OWNER_USERNAME;
+    let sub = 'mobile-sync';
+    if (reqUser) {
+      try {
+        if (mongoose.connection.readyState !== 1 && (process.env.MONGODB_URI || MONGODB_URI)) {
+          await connectDb();
+        }
+        const found = await findUserByUsername(reqUser);
+        if (found) {
+          if (found.active === false) {
+            return res.status(403).json({ status: 'suspended', message: 'This account has been suspended by the administrator.' });
+          }
+          stateKey = getUserStateKey(found);
+          role = found.role || (found.key === 'owner' ? 'admin' : 'user');
+          username = found.username;
+          sub = String(found._id);
+        } else if (reqUser.toLowerCase() !== OWNER_USERNAME.toLowerCase()) {
+          stateKey = `user:${reqUser.toLowerCase()}`;
+          role = 'user';
+        }
+      } catch (_) {
+        if (reqUser.toLowerCase() !== OWNER_USERNAME.toLowerCase()) {
+          stateKey = `user:${reqUser.toLowerCase()}`;
+          role = 'user';
+        }
+      }
+    }
+    req.auth = { sub, username, role, stateKey, ownerKey: stateKey };
+    return next();
+  }
   const session = await verifyActiveSession(req);
   if (!session) {
     clearAuthCookie(res);
@@ -568,7 +610,8 @@ app.post('/api/auth/login', async (req, res) => {
       status: 'ok',
       username: user.username,
       displayName: user.displayName || user.username,
-      role: user.role || (user.key === 'owner' ? 'admin' : 'user')
+      role: user.role || (user.key === 'owner' ? 'admin' : 'user'),
+      ownerKey: getUserStateKey(user)
     });
   } catch (error) { res.status(500).json({ status: 'error', message: 'Authentication service unavailable' }); }
 });
@@ -765,18 +808,31 @@ app.get('/api/admin/users', requireAuth, requireAdmin, async (req, res) => {
       .select('key username displayName role active stateKey createdAt updatedAt loginHistory')
       .sort({ createdAt: 1 })
       .lean();
+    const states = await HisaabState.find({}, { key: 1, revision: 1, state: 1, updatedAt: 1 }).lean();
+    const stateMap = new Map(states.map(s => [s.key, s]));
     const list = users.map(u => {
+      const sKey = getUserStateKey(u);
+      const doc = stateMap.get(sKey);
+      const st = doc?.state || {};
       const lastSuccess = Array.isArray(u.loginHistory) ? u.loginHistory.find(h => h.status === 'success') : null;
+      const isAdmin = u.key === 'owner' || u.role === 'admin';
       return {
         id: String(u._id),
         isOwner: u.key === 'owner',
+        isAdmin,
         username: u.username,
         displayName: u.displayName || u.username,
         role: u.role || (u.key === 'owner' ? 'admin' : 'user'),
         active: u.active !== false,
         createdAt: u.createdAt || u.updatedAt || null,
+        updatedAt: doc?.updatedAt || u.updatedAt || null,
         lastLoginAt: lastSuccess?.at || null,
-        lastLoginDevice: lastSuccess?.device || null
+        lastLoginDevice: lastSuccess?.device || null,
+        revision: doc?.revision || 0,
+        partyCount: Array.isArray(st.branches) ? st.branches.length : 0,
+        registerCount: Array.isArray(st.rows) ? st.rows.length : 0,
+        journalCount: Array.isArray(st.journal?.rows) ? st.journal.rows.length : 0,
+        khataCount: Array.isArray(st.khatas) ? st.khatas.length : 0
       };
     });
     res.json({ status: 'ok', users: list });
@@ -827,6 +883,7 @@ app.post('/api/admin/users', requireAuth, requireAdmin, async (req, res) => {
     });
     res.status(201).json({
       status: 'ok',
+      username: created.username,
       user: {
         id: String(created._id),
         username: created.username,
@@ -879,6 +936,24 @@ app.patch('/api/admin/users/:id', requireAuth, requireAdmin, async (req, res) =>
     res.json({ status: 'ok' });
   } catch (error) {
     res.status(500).json({ status: 'error', message: 'Could not update user.' });
+  }
+});
+
+app.get('/api/admin/user-state/:username', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const target = String(req.params.username || '').trim();
+    if (!target) return res.status(400).json({ status: 'error', message: 'Username required' });
+    await connectDb();
+    const user = await findUserByUsername(target);
+    if (!user) return res.status(404).json({ status: 'error', message: 'User not found' });
+    const sKey = getUserStateKey(user);
+    const doc = await HisaabState.findOne({ key: sKey }).lean();
+    if (!doc || !doc.state) {
+      return res.json({ status: 'empty', username: user.username, state: null });
+    }
+    res.json({ status: 'ok', username: user.username, revision: doc.revision || 0, state: doc.state });
+  } catch (error) {
+    res.status(500).json({ status: 'error', message: error.message });
   }
 });
 
