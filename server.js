@@ -328,16 +328,20 @@ function appendLoginHistory(user, status, req) {
 function hashPassword(password, salt) {
   return crypto.pbkdf2Sync(String(password).trim(), String(salt), 120000, 32, 'sha256').toString('hex');
 }
-function signSession(user) {
+function signSession(user, viewAs = null) {
   const tv = Number(user.tokenVersion || 1);
   const role = user.role || (user.key === 'owner' ? 'admin' : 'user');
   const stateKey = getUserStateKey(user);
+  const safeViewAs = (role === 'admin' && viewAs && viewAs.stateKey)
+    ? { userId: String(viewAs.userId || ''), stateKey: String(viewAs.stateKey), username: String(viewAs.username || ''), displayName: String(viewAs.displayName || viewAs.username || '') }
+    : null;
   const payload = Buffer.from(JSON.stringify({
     sub: String(user._id),
     username: user.username,
     displayName: user.displayName || user.username,
     role,
     stateKey,
+    viewAs: safeViewAs,
     tv,
     exp: Date.now() + 8 * 60 * 60 * 1000
   })).toString('base64url');
@@ -466,12 +470,15 @@ async function verifyActiveSession(req) {
       }
       if (!user || user.active === false) return null;
       if (Number(user.tokenVersion || 1) !== Number(session.tv || 1)) return null;
+      const role = user.role || (user.key === 'owner' ? 'admin' : 'user');
+      const activeViewAs = (role === 'admin' && session.viewAs && session.viewAs.stateKey) ? session.viewAs : null;
       return {
         ...session,
         username: user.username,
         displayName: user.displayName || user.username,
-        role: user.role || (user.key === 'owner' ? 'admin' : 'user'),
-        stateKey: getUserStateKey(user)
+        role,
+        viewAs: activeViewAs,
+        stateKey: activeViewAs ? activeViewAs.stateKey : getUserStateKey(user)
       };
     } else if (inMemoryOwner) {
       if (inMemoryOwner.active === false || Number(inMemoryOwner.tokenVersion || 1) !== Number(session.tv || 1)) return null;
@@ -704,7 +711,8 @@ app.get('/api/auth/status', async (req, res) => {
     isAuthenticated: !!session,
     username: session?.username || null,
     displayName: session?.displayName || null,
-    role: session?.role || null
+    role: session?.role || null,
+    viewAs: session?.viewAs || null
   });
 });
 app.post('/api/auth/logout', (req, res) => {
@@ -871,6 +879,36 @@ app.patch('/api/admin/users/:id', requireAuth, requireAdmin, async (req, res) =>
     res.json({ status: 'ok' });
   } catch (error) {
     res.status(500).json({ status: 'error', message: 'Could not update user.' });
+  }
+});
+
+app.post('/api/admin/view-user', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    await connectDb();
+    const adminUser = await findUserBySession(req.auth);
+    if (!adminUser) return res.status(401).json({ status: 'unauthorized' });
+
+    const targetId = req.body?.userId ? String(req.body.userId).trim() : '';
+    if (!targetId) {
+      authCookie(res, signSession(adminUser, null));
+      return res.json({ status: 'ok', viewAs: null });
+    }
+    if (!mongoose.isValidObjectId(targetId)) {
+      return res.status(400).json({ status: 'error', message: 'Invalid user ID' });
+    }
+    const target = await HisaabAuthUser.findById(targetId).select('username displayName key stateKey').lean();
+    if (!target) return res.status(404).json({ status: 'error', message: 'User not found' });
+
+    const viewAs = {
+      userId: String(target._id),
+      stateKey: getUserStateKey(target),
+      username: target.username,
+      displayName: target.displayName || target.username
+    };
+    authCookie(res, signSession(adminUser, viewAs));
+    res.json({ status: 'ok', viewAs });
+  } catch (error) {
+    res.status(500).json({ status: 'error', message: 'Could not switch workspace.' });
   }
 });
 

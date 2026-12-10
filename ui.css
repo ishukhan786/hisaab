@@ -12626,3 +12626,12 @@ html[data-theme="dark"] .admin-user-row { background: #071411; border-color: #1b
 html[data-theme="dark"] .admin-user-title { color: #f1f5f9; }
 html[data-theme="dark"] .admin-user-handle, html[data-theme="dark"] .admin-user-meta { color: #94a3b8; }
 html[data-theme="dark"] .admin-act-btn.is-danger { background: rgba(248, 113, 113, 0.14); border-color: rgba(248, 113, 113, 0.35); color: #f87171; }
+
+/* Admin View-As Tenant Banner & View Data Button */
+.admin-view-banner { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 8px 16px; background: linear-gradient(90deg, #b45309 0%, #d97706 100%); color: #ffffff; font-size: 13px; font-weight: 700; z-index: 120; position: sticky; top: 0; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16); }
+.admin-view-banner[hidden] { display: none !important; }
+.admin-view-exit-btn { padding: 5px 12px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.55); background: rgba(255, 255, 255, 0.18); color: #ffffff; font-size: 12.5px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+.admin-view-exit-btn:hover { background: rgba(255, 255, 255, 0.3); }
+.admin-act-btn.is-view { border-color: #a7f3d0; background: #ecfdf5; color: #047857; }
+.admin-act-btn.is-view:hover { background: #d1fae5; }
+html[data-theme="dark"] .admin-act-btn.is-view { background: rgba(16, 185, 129, 0.16); border-color: rgba(16, 185, 129, 0.4); color: #34d399; }

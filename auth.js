@@ -77,10 +77,22 @@
 
   let sessionUnlocked = false;
   let currentUserRole = null;
+  let currentViewAs = null;
   function updateAdminUiVisibility() {
     const showAdmin = window.location.protocol.startsWith('http') && currentUserRole === 'admin';
     if ($('admin-users-btn')) $('admin-users-btn').hidden = !showAdmin;
     if ($('m-more-users')) $('m-more-users').hidden = !showAdmin;
+    const banner = $('admin-view-banner');
+    if (banner) {
+      const showBanner = showAdmin && Boolean(currentViewAs && currentViewAs.username);
+      banner.hidden = !showBanner;
+      if (showBanner && $('admin-view-banner-text')) {
+        const label = currentViewAs.displayName && currentViewAs.displayName !== currentViewAs.username
+          ? `${currentViewAs.displayName} (@${currentViewAs.username})`
+          : `@${currentViewAs.username}`;
+        $('admin-view-banner-text').textContent = `👁 Admin Mode: آپ اس وقت ${label} کا ڈیٹا دیکھ رہے ہیں`;
+      }
+    }
   }
   let inactivityTimer = null;
   let lastActivityResetAt = 0;
@@ -133,6 +145,7 @@
     const wasUnlocked = sessionUnlocked;
     sessionUnlocked = false;
     currentUserRole = null;
+    currentViewAs = null;
     updateAdminUiVisibility();
     if (inactivityTimer) clearTimeout(inactivityTimer);
 
@@ -664,6 +677,32 @@
           const acts = document.createElement('div');
           acts.className = 'admin-user-actions';
 
+          if (!u.isOwner) {
+            const viewBtn = document.createElement('button');
+            viewBtn.type = 'button';
+            viewBtn.className = 'admin-act-btn is-view';
+            viewBtn.textContent = '👁 View Data';
+            viewBtn.onclick = async () => {
+              const r = await window.fetch('/api/admin/view-user', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'same-origin',
+                body: JSON.stringify({ userId: u.id })
+              });
+              const d = await r.json().catch(() => ({}));
+              if (r.ok && d.status === 'ok') {
+                currentViewAs = d.viewAs || null;
+                updateAdminUiVisibility();
+                $('admin-users-dialog')?.close();
+                window.dispatchEvent(new Event('hisaab:workspace-changed'));
+              } else if (msgEl) {
+                msgEl.className = 'pin-msg error';
+                msgEl.textContent = d.message || 'Could not open user data.';
+              }
+            };
+            acts.append(viewBtn);
+          }
+
           const resetBtn = document.createElement('button');
           resetBtn.type = 'button';
           resetBtn.className = 'admin-act-btn';
@@ -758,6 +797,21 @@
       }
     });
     $('btn-close-admin-users')?.addEventListener('click', () => $('admin-users-dialog')?.close());
+    $('btn-exit-admin-view')?.addEventListener('click', async () => {
+      try {
+        const r = await window.fetch('/api/admin/view-user', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ userId: null })
+        });
+        if (r.ok) {
+          currentViewAs = null;
+          updateAdminUiVisibility();
+          window.dispatchEvent(new Event('hisaab:workspace-changed'));
+        }
+      } catch (_) {}
+    });
     $('admin-create-user-form')?.addEventListener('submit', async e => {
       e.preventDefault();
       const msgEl = $('admin-users-msg');
@@ -975,6 +1029,7 @@
               }
             }
             currentUserRole = data.role || 'user';
+            currentViewAs = data.viewAs || null;
             updateAdminUiVisibility();
             unlockApp();
           }

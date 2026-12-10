@@ -4202,6 +4202,18 @@
     render();
     if (khataController?.render) khataController.render();
   });
+  window.addEventListener('hisaab:workspace-changed', () => {
+    if (!isWebMode) return;
+    clearTimeout(mongoSaveTimer);
+    pendingMongoSave = null;
+    cloudReady = false;
+    storageRevision = 0;
+    state = migrate(createEmptyOfficeState());
+    window.HisaabState = state;
+    render();
+    if (khataController?.render) khataController.render();
+    initMongoWebState();
+  });
 
   /* FIX-40: createEmptyOfficeState dynamically computes today's date */
   function createEmptyOfficeState() {
