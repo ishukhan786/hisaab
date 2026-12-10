@@ -585,11 +585,11 @@ app.post('/api/auth/change-password', requireAuth, async (req, res) => {
     const newUsername = String(req.body?.newUsername || '').trim();
     const newPin = String(req.body?.newPin || '').trim();
     if (!user) return res.status(400).json({ status: 'error', message: 'User account not found.' });
-    if (newPassword && newPassword.length < 8) {
-      return res.status(400).json({ status: 'error', message: 'New password must be at least 8 characters.' });
+    if (newPassword && newPassword.length < 4) {
+      return res.status(400).json({ status: 'error', message: 'New password must be at least 4 characters.' });
     }
-    if (newPin && !/^\d{6,8}$/.test(newPin)) {
-      return res.status(400).json({ status: 'error', message: 'New Recovery PIN must be 6 to 8 digits.' });
+    if (newPin && !/^\d{4,8}$/.test(newPin)) {
+      return res.status(400).json({ status: 'error', message: 'New Recovery PIN must be 4 to 8 digits.' });
     }
     if (!newPassword && !newUsername && !newPin) {
       return res.status(400).json({ status: 'error', message: 'No changes provided.' });
@@ -640,8 +640,8 @@ app.post('/api/auth/recover', async (req, res) => {
     if (!username || !pin || !newPassword) {
       return res.status(400).json({ status: 'error', message: 'Please provide username, Recovery PIN, and new password.' });
     }
-    if (newPassword.length < 8) {
-      return res.status(400).json({ status: 'error', message: 'New password must be at least 8 characters.' });
+    if (newPassword.length < 4) {
+      return res.status(400).json({ status: 'error', message: 'New password must be at least 4 characters.' });
     }
     const user = await findUserByUsername(username);
     if (!user) {
@@ -797,11 +797,11 @@ app.post('/api/admin/users', requireAuth, requireAdmin, async (req, res) => {
     if (!username || username.length < 3 || !/^[a-zA-Z0-9._-]+$/.test(username)) {
       return res.status(400).json({ status: 'error', message: 'Username must be 3+ characters (letters, numbers, . _ -).' });
     }
-    if (password.length < 8) {
-      return res.status(400).json({ status: 'error', message: 'Password must be at least 8 characters.' });
+    if (password.length < 4) {
+      return res.status(400).json({ status: 'error', message: 'Password must be at least 4 characters.' });
     }
-    if (recoveryPin && !/^\d{6,8}$/.test(recoveryPin)) {
-      return res.status(400).json({ status: 'error', message: 'Recovery PIN must be 6 to 8 digits.' });
+    if (recoveryPin && !/^\d{4,8}$/.test(recoveryPin)) {
+      return res.status(400).json({ status: 'error', message: 'Recovery PIN must be 4 to 8 digits.' });
     }
     const existing = await findUserByUsername(username);
     if (existing) {
@@ -859,7 +859,7 @@ app.patch('/api/admin/users/:id', requireAuth, requireAdmin, async (req, res) =>
     }
     if (typeof req.body?.password === 'string' && req.body.password.trim()) {
       const np = req.body.password.trim();
-      if (np.length < 8) return res.status(400).json({ status: 'error', message: 'Password must be at least 8 characters.' });
+      if (np.length < 4) return res.status(400).json({ status: 'error', message: 'Password must be at least 4 characters.' });
       const salt = crypto.randomBytes(16).toString('hex');
       user.passwordSalt = salt;
       user.passwordHash = hashPassword(np, salt);
@@ -869,7 +869,7 @@ app.patch('/api/admin/users/:id', requireAuth, requireAdmin, async (req, res) =>
     }
     if (typeof req.body?.recoveryPin === 'string' && req.body.recoveryPin.trim()) {
       const pin = req.body.recoveryPin.trim();
-      if (!/^\d{6,8}$/.test(pin)) return res.status(400).json({ status: 'error', message: 'Recovery PIN must be 6 to 8 digits.' });
+      if (!/^\d{4,8}$/.test(pin)) return res.status(400).json({ status: 'error', message: 'Recovery PIN must be 4 to 8 digits.' });
       const recSalt = crypto.randomBytes(16).toString('hex');
       user.recoverySalt = recSalt;
       user.recoveryPinHash = hashPassword(pin, recSalt);

@@ -708,9 +708,9 @@
           resetBtn.className = 'admin-act-btn';
           resetBtn.textContent = '🔑 Reset Pass';
           resetBtn.onclick = async () => {
-            const np = prompt(`Enter new password for @${u.username} (min. 8 characters):`);
+            const np = prompt(`Enter new password for @${u.username} (min. 4 characters):`);
             if (np === null) return;
-            if (np.trim().length < 8) { alert('Password must be at least 8 characters.'); return; }
+            if (np.trim().length < 4) { alert('Password must be at least 4 characters.'); return; }
             const r = await window.fetch('/api/admin/users/' + encodeURIComponent(u.id), {
               method: 'PATCH',
               headers: { 'Content-Type': 'application/json' },
@@ -824,12 +824,12 @@
         if (msgEl) { msgEl.className = 'pin-msg error'; msgEl.textContent = 'Username must be at least 3 characters.'; }
         return;
       }
-      if (password.length < 8) {
-        if (msgEl) { msgEl.className = 'pin-msg error'; msgEl.textContent = 'Password must be at least 8 characters.'; }
+      if (password.length < 4) {
+        if (msgEl) { msgEl.className = 'pin-msg error'; msgEl.textContent = 'Password must be at least 4 characters.'; }
         return;
       }
-      if (recoveryPin && !/^\d{6,8}$/.test(recoveryPin)) {
-        if (msgEl) { msgEl.className = 'pin-msg error'; msgEl.textContent = 'Recovery PIN must be 6 to 8 digits.'; }
+      if (recoveryPin && !/^\d{4,8}$/.test(recoveryPin)) {
+        if (msgEl) { msgEl.className = 'pin-msg error'; msgEl.textContent = 'Recovery PIN must be 4 to 8 digits.'; }
         return;
       }
       try {
@@ -898,12 +898,12 @@
       const msgEl = $('acc-settings-msg');
 
       if (window.location.protocol.startsWith('http')) {
-        if (newPass && newPass.length < 8) {
-          if (msgEl) { msgEl.className = 'pin-msg error'; msgEl.textContent = 'New password must be at least 8 characters.'; }
+        if (newPass && newPass.length < 4) {
+          if (msgEl) { msgEl.className = 'pin-msg error'; msgEl.textContent = 'New password must be at least 4 characters.'; }
           return;
         }
-        if (newPin && !/^\d{6,8}$/.test(newPin)) {
-          if (msgEl) { msgEl.className = 'pin-msg error'; msgEl.textContent = 'New Recovery PIN must be 6 to 8 digits.'; }
+        if (newPin && !/^\d{4,8}$/.test(newPin)) {
+          if (msgEl) { msgEl.className = 'pin-msg error'; msgEl.textContent = 'New Recovery PIN must be 4 to 8 digits.'; }
           return;
         }
         if (!newPass && !newUsername && !newPin) {
