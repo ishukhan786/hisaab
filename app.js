@@ -1135,6 +1135,9 @@
   }
   function selectPartyTab(value) {
     if (value !== selectedBranch) {
+      if (document.activeElement && document.activeElement.closest?.('#rows')) {
+        document.activeElement.blur();
+      }
       saveCurrentPartyDateFilter(selectedBranch);
       selectedBranch = value;
       restorePartyDateFilter(value);
@@ -1191,7 +1194,8 @@
     }
     if (hasMatchingDraft) return;
     const activeTr = document.activeElement?.closest('#rows tr');
-    if (activeTr) return;
+    const activeRowObj = activeTr?.dataset?.id ? getRowById(activeTr.dataset.id) : null;
+    if (activeTr && !activeTr.hidden && activeRowObj && branchMatch(activeRowObj)) return;
     const row = blank(selectedBranch.startsWith('b:') ? selectedBranch.slice(2) : '');
     state.rows.push(row);
     if (indexedRowsRef === state.rows && indexedVersion === rowIndexVersion) {
@@ -3997,6 +4001,7 @@
           const target = tabs[Number(digitMatch[1])];
           if (target) {
             e.preventDefault();
+            target.focus();
             target.click();
             target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
           }
