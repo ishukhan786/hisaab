@@ -988,10 +988,13 @@ app.post('/api/admin/view-user', requireAuth, requireAdmin, async (req, res) => 
 });
 
 app.delete('/api/admin/users/:id', requireAuth, requireAdmin, async (req, res) => {
-  if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ status: 'error', message: 'Invalid user ID' });
+  const param = String(req.params.id || '').trim();
+  if (!param) return res.status(400).json({ status: 'error', message: 'Invalid user ID' });
   try {
     await connectDb();
-    const user = await HisaabAuthUser.findById(req.params.id);
+    const user = mongoose.isValidObjectId(param)
+      ? await HisaabAuthUser.findById(param)
+      : await findUserByUsername(param);
     if (!user) return res.status(404).json({ status: 'error', message: 'User not found' });
     if (user.key === 'owner' || String(user._id) === String(req.auth.sub)) {
       return res.status(400).json({ status: 'error', message: 'Cannot delete the primary admin account.' });
