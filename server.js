@@ -484,7 +484,9 @@ async function verifyActiveSession(req) {
       if (inMemoryOwner.active === false || Number(inMemoryOwner.tokenVersion || 1) !== Number(session.tv || 1)) return null;
       return { ...session, role: 'admin', stateKey: 'primary', displayName: inMemoryOwner.displayName || inMemoryOwner.username };
     }
-  } catch (_) {}
+  } catch (_) {
+    return null;
+  }
   return { ...session, role: session.role || 'user', stateKey: session.stateKey || 'primary' };
 }
 // Mobile app background sync: trusted device token (x-hisaab-sync-token + x-hisaab-username)
@@ -667,7 +669,7 @@ app.post('/api/auth/change-password', requireAuth, async (req, res) => {
       await user.save();
     }
     authCookie(res, signSession(user));
-    res.json({ status: 'ok', username: user.username });
+    res.json({ status: 'ok', username: user.username, role: user.role || (user.key === 'owner' ? 'admin' : 'user') });
   } catch (error) { res.status(500).json({ status: 'error', message: 'Account settings could not be updated.' }); }
 });
 app.post('/api/auth/recover', async (req, res) => {
@@ -737,7 +739,7 @@ app.post('/api/auth/recover', async (req, res) => {
       await user.save();
     }
     authCookie(res, signSession(user));
-    res.json({ status: 'ok', username: user.username });
+    res.json({ status: 'ok', username: user.username, role: user.role || (user.key === 'owner' ? 'admin' : 'user') });
   } catch (error) {
     res.status(500).json({ status: 'error', message: 'Password recovery service unavailable.' });
   }
@@ -1200,7 +1202,7 @@ app.use((req, res) => {
     return res.status(404).json({ status: 'error', message: 'API endpoint not found' });
   }
   if (req.method === 'GET' && !path.extname(req.path) && (req.accepts('html') || req.path === '/')) {
-    return sendIndex(res);
+    return sendIndex(req, res);
   }
   res.status(404).send('Not Found');
 });

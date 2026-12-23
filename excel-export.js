@@ -14,7 +14,7 @@
     const maxCols=Math.max(1,...rows.map(r=>Array.isArray(r)?r.length:0));
     const lastColumn=colName(maxCols-1);
     const headerIdx=Math.max(0,rows.findIndex(r=>Array.isArray(r)&&r[0]==='نمبر شمار'));
-    const cells=rows.map((row,i)=>`<row r="${i+1}" ht="34" customHeight="1">${row.map((value,j)=>{const ref=colName(j)+(i+1);const numeric=typeof value==='number'||(value&&typeof value==='object'&&'number'in value);const raw=numeric?String(typeof value==='number'?value:value.number):String(value??'');const exact=numeric&&raw.replace(/[-.]/g,'').replace(/^0+/,'').length<=15;const isHeader=i===0||i===headerIdx;const style=isHeader?1:i===last-1?(exact?4:3):(exact?2:0);return exact?`<c r="${ref}" s="${style}"><v>${xml(raw)}</v></c>`:`<c r="${ref}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${xml(raw)}</t></is></c>`;}).join('')}</row>`).join('');
+    const cells=rows.map((row,i)=>`<row r="${i+1}" ht="34" customHeight="1">${row.map((value,j)=>{const ref=colName(j)+(i+1);const numeric=typeof value==='number'||(value&&typeof value==='object'&&'number'in value);const raw=numeric?String(typeof value==='number'?value:value.number):String(value??'');const exact=numeric&&/^-?\d+(?:\.\d+)?$/.test(raw)&&raw.replace(/[-.]/g,'').replace(/^0+/,'').length<=15;const isHeader=i===0||i===headerIdx;const style=isHeader?1:i===last-1?(exact?4:3):(exact?2:0);return exact?`<c r="${ref}" s="${style}"><v>${xml(raw)}</v></c>`:`<c r="${ref}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${xml(raw)}</t></is></c>`;}).join('')}</row>`).join('');
     const ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
     const filterRow=headerIdx+1;
     return zip({

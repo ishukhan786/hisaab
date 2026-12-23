@@ -453,6 +453,10 @@
           auth.isDefault = false;
           saveStoredAuth(auth);
         }
+        if (result.role) {
+          currentUserRole = result.role;
+          updateAdminUiVisibility();
+        }
         unlockApp();
         return { success: true };
       } catch (_) {

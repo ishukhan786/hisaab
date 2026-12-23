@@ -387,7 +387,7 @@
     window.addEventListener('afterprint', () => {
       document.querySelectorAll('.journal-delete').forEach(btn => btn.style.removeProperty('display'));
     });
-    async function output(pdf=false){if(!selected().length&&!data().cashCounts?.[data().date]?.trim()){alert('اس تاریخ پر کوئی انٹری موجود نہیں ہے۔');return;}if(!recalculate()){alert('پرنٹ سے پہلے روزنامچے کی رقم درست کریں۔');return;}await document.fonts.ready;preparePrint();const restoreTheme=window.prepareForPrintTheme?window.prepareForPrintTheme():null;if(!window.electronAPI?.previewPDF){try{window.print();}finally{restoreTheme?.();document.querySelectorAll('.journal-delete').forEach(btn => btn.style.removeProperty('display'));}return;}if(document.body.inert){restoreTheme?.();return;}document.body.inert=true;try{const result=pdf?await window.electronAPI.savePDF('روزنامچہ_'+data().date+'.pdf', { landscape: false }):await window.electronAPI.previewPDF({ landscape: false });if(result.status==='error')alert('روزنامچہ محفوظ یا پرنٹ نہیں ہو سکا۔ دوبارہ کوشش کریں۔');return result;}catch{alert('روزنامچہ محفوظ یا پرنٹ نہیں ہو سکا۔ دوبارہ کوشش کریں۔');}finally{document.body.inert=false;restoreTheme?.();document.querySelectorAll('.journal-delete').forEach(btn => btn.style.removeProperty('display'));}}
+    async function output(pdf=false, options={}){if(!selected().length&&!data().cashCounts?.[data().date]?.trim()){alert('اس تاریخ پر کوئی انٹری موجود نہیں ہے۔');return;}if(!recalculate()){alert('پرنٹ سے پہلے روزنامچے کی رقم درست کریں۔');return;}await document.fonts.ready;preparePrint();const restoreTheme=window.prepareForPrintTheme?window.prepareForPrintTheme():null;if(!window.electronAPI?.previewPDF){try{window.print();}finally{restoreTheme?.();document.querySelectorAll('.journal-delete').forEach(btn => btn.style.removeProperty('display'));}return;}if(document.body.inert){restoreTheme?.();return;}document.body.inert=true;try{const fileName='روزنامچہ_'+data().date+'.pdf';const result=(options?.shareWhatsApp&&window.electronAPI?.sharePDFWhatsApp)?await window.electronAPI.sharePDFWhatsApp(fileName,{landscape:false,phone:options.phone,text:options.text}):pdf?await window.electronAPI.savePDF(fileName,{landscape:false}):await window.electronAPI.previewPDF({landscape:false});if(result?.status==='error')alert('روزنامچہ محفوظ یا پرنٹ نہیں ہو سکا۔ دوبارہ کوشش کریں۔');return result;}catch{alert('روزنامچہ محفوظ یا پرنٹ نہیں ہو سکا۔ دوبارہ کوشش کریں۔');}finally{document.body.inert=false;restoreTheme?.();document.querySelectorAll('.journal-delete').forEach(btn => btn.style.removeProperty('display'));}}
     function exportExcel(){
       if((!selected().length&&!data().cashCounts?.[data().date]?.trim())||!recalculate()){alert('ایکسپورٹ کے لیے درست انٹریاں منتخب کریں۔');return;}
       let bal=openingBalance().value,totD=0n,totC=0n;
@@ -400,8 +400,28 @@
       rows.push(['','فرق — کمی / زیادتی','','',$('cash-difference').textContent]);
       exportSheet(rows,'روزنامچہ_'+data().date+'.xlsx');
     }
+    function getShareData(){
+      const d = data()?.date || today();
+      const rows = selected();
+      let bal = openingBalance().value, totD = 0n, totC = 0n;
+      const openText = fmtBalText(bal);
+      for (const r of rows) {
+        const dv = amount(r.debit), cv = amount(r.credit);
+        if (dv !== null && cv !== null) { bal += cv - dv; totD += dv; totC += cv; }
+      }
+      const summaryText = [
+        `*روزنامچہ کیش رپورٹ*`,
+        `تاریخ: ${d}`,
+        `انٹریاں: ${rows.length}`,
+        `سابقہ کیش: ${openText}`,
+        `ٹوٹل جمع: ${format(totC)}`,
+        `ٹوٹل بنام: ${format(totD)}`,
+        `موجودہ بقایا: ${fmtBalText(bal)}`
+      ].join('\n');
+      return { valid: (rows.length > 0 || Boolean(data()?.cashCounts?.[d]?.trim())) && recalculate(), fileName: 'روزنامچہ_' + d + '.pdf', landscape: false, phone: '', summaryText };
+    }
     if(data())data().date=today();refresh();
-    return {isActive:active,refresh,reset:()=>{undo=null;refresh();},add,preparePrint,output,exportExcel};
+    return {isActive:active,refresh,reset:()=>{undo=null;refresh();},add,preparePrint,output,exportExcel,getShareData};
   }
   window.HisaabJournal={normalize,mount};
 })();

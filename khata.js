@@ -1989,9 +1989,11 @@
         try {
           const safeName = (khata.name || 'کھاتہ').replace(/[<>:"/\\|?*]/g, '_');
           const fileName = `لیجر_${safeName}_${dateSuffix}.pdf`;
-          const result = options?.savePDF && window.electronAPI?.savePDF
-            ? await window.electronAPI.savePDF(fileName, { landscape: false })
-            : await window.electronAPI.previewPDF({ landscape: false });
+          const result = (options?.shareWhatsApp && window.electronAPI?.sharePDFWhatsApp)
+            ? await window.electronAPI.sharePDFWhatsApp(fileName, { landscape: false, phone: options.phone, text: options.text })
+            : options?.savePDF && window.electronAPI?.savePDF
+              ? await window.electronAPI.savePDF(fileName, { landscape: false })
+              : await window.electronAPI.previewPDF({ landscape: false });
           if (result?.status === 'error') {
             alert('پرنٹ پیش منظر نہیں کھل سکا۔ دوبارہ کوشش کریں۔');
           }
@@ -2244,9 +2246,11 @@
         }
         document.body.inert = true;
         try {
-          const result = options?.savePDF && window.electronAPI?.savePDF
-            ? await window.electronAPI.savePDF(fileName, { landscape: false })
-            : await window.electronAPI.previewPDF({ landscape: false });
+          const result = (options?.shareWhatsApp && window.electronAPI?.sharePDFWhatsApp)
+            ? await window.electronAPI.sharePDFWhatsApp(fileName, { landscape: false, phone: options.phone, text: options.text })
+            : options?.savePDF && window.electronAPI?.savePDF
+              ? await window.electronAPI.savePDF(fileName, { landscape: false })
+              : await window.electronAPI.previewPDF({ landscape: false });
           if (result?.status === 'error') {
             alert('پرنٹ پیش منظر نہیں کھل سکا۔ دوبارہ کوشش کریں۔');
           }
@@ -2944,7 +2948,7 @@
       }
     }
 
-    async function printTempLedger() {
+    async function printTempLedger(options = {}) {
       const list = getTempLedger();
       if (!list.length) {
         alert('پرنٹ کرنے کے لیے کوئی عارضی اندراج موجود نہیں ہے۔');
@@ -2973,7 +2977,12 @@
         }
         document.body.inert = true;
         try {
-          const result = await window.electronAPI.previewPDF({ landscape: false });
+          const fileName = `عارضی_کھاتہ_${getToday()}.pdf`;
+          const result = (options?.shareWhatsApp && window.electronAPI?.sharePDFWhatsApp)
+            ? await window.electronAPI.sharePDFWhatsApp(fileName, { landscape: false, phone: options.phone, text: options.text })
+            : options?.savePDF && window.electronAPI?.savePDF
+              ? await window.electronAPI.savePDF(fileName, { landscape: false })
+              : await window.electronAPI.previewPDF({ landscape: false });
           if (result?.status === 'error') {
             alert('پرنٹ پیش منظر نہیں کھل سکا۔ دوبارہ کوشش کریں۔');
           }
@@ -3394,7 +3403,47 @@
       setDateFilter,
       getDateFilter: () => ({ from: dateFilterFrom, to: dateFilterTo }),
       clearDateFilter: () => setDateFilter('', ''),
-      getFilterPeriodText
+      getFilterPeriodText,
+      getShareData: () => {
+        const isDir = $('khata-directory-view') && !$('khata-directory-view').hidden;
+        if (isDir) {
+          const isTemp = directoryFilter === 'temp';
+          if (isTemp) {
+            const list = getTempLedger();
+            return {
+              valid: list.length > 0,
+              fileName: `عارضی_کھاتہ_${getToday()}.pdf`,
+              landscape: false,
+              phone: '',
+              summaryText: `*عارضی کھاتہ رپورٹ*\nتاریخ: ${getToday()}\nکل اندراجات: ${list.length}`
+            };
+          }
+          const rows = getKhatas();
+          return {
+            valid: rows.length > 0,
+            fileName: `کسٹمرز_رپورٹ_${getToday()}.pdf`,
+            landscape: false,
+            phone: '',
+            summaryText: `*کسٹمرز کھاتہ رپورٹ*\nتاریخ: ${getToday()}\nکل کھاتے: ${rows.length}`
+          };
+        }
+        const k = activeKhata();
+        if (!k) return { valid: false, fileName: `کھاتہ_${getToday()}.pdf`, landscape: false, phone: '', summaryText: '' };
+        const ev = evaluateKhata(k);
+        const balStr = ev.running === 0n ? 'برابر (0)' : `${formatBalance(ev.running)} (${ev.running > 0n ? 'وصولی' : 'ادائیگی'})`;
+        return {
+          valid: true,
+          fileName: `لیجر_${(k.name || 'کھاتہ').replace(/[<>:"/\\|?*]/g, '_')}_${getToday()}.pdf`,
+          landscape: false,
+          phone: k.mobile || '',
+          summaryText: [
+            `*کسٹمر کھاتہ لیجر*`,
+            `نام: ${k.name} (${k.code || ''})`,
+            `تاریخ: ${getToday()}`,
+            `موجودہ بقایا: ${balStr}`
+          ].join('\n')
+        };
+      }
     };
   }
 

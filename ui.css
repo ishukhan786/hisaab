@@ -12644,3 +12644,60 @@ html[data-theme="dark"] .admin-act-btn.is-danger { background: rgba(248, 113, 11
 .admin-act-btn.is-view { border-color: #a7f3d0; background: #ecfdf5; color: #047857; }
 .admin-act-btn.is-view:hover { background: #d1fae5; }
 html[data-theme="dark"] .admin-act-btn.is-view { background: rgba(16, 185, 129, 0.16); border-color: rgba(16, 185, 129, 0.4); color: #34d399; }
+
+/* Direct PDF / Report WhatsApp Share */
+.btn-whatsapp-nav,
+.summary-export-btns .btn-whatsapp,
+.wa-share-actions .btn-whatsapp {
+  background: linear-gradient(135deg, #16a34a 0%, #15803d 100%) !important;
+  color: #ffffff !important;
+  border: 1px solid #166534 !important;
+  font-weight: 700 !important;
+}
+.btn-whatsapp-nav:hover:not(:disabled),
+.summary-export-btns .btn-whatsapp:hover:not(:disabled),
+.wa-share-actions .btn-whatsapp:hover:not(:disabled) {
+  background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%) !important;
+}
+dialog.whatsapp-share-dialog {
+  width: min(500px, calc(100vw - 24px));
+  border: 1px solid #cbd5e1;
+  border-radius: 16px;
+  padding: 0;
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.24);
+  direction: rtl;
+}
+dialog.whatsapp-share-dialog::backdrop { background: rgba(15, 23, 42, 0.55); backdrop-filter: blur(3px); }
+.wa-share-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid #e2e8f0; }
+.wa-share-head h2 { margin: 0; font-size: 17px; font-weight: 800; }
+.wa-share-head button { border: 1px solid #cbd5e1; background: transparent; color: inherit; border-radius: 8px; width: 32px; height: 32px; cursor: pointer; font-weight: 700; }
+.wa-share-body { padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
+.wa-share-field { display: flex; flex-direction: column; gap: 6px; }
+.wa-share-field label { font-size: 13px; font-weight: 700; color: #334155; }
+.wa-share-field input,
+.wa-share-field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 9px 12px;
+  font-family: inherit;
+  font-size: 13.5px;
+  background: #f8fafc;
+  color: #0f172a;
+}
+.wa-share-field textarea { resize: vertical; line-height: 1.6; }
+.wa-share-hint { margin: 0; font-size: 12.5px; color: #047857; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 8px; padding: 8px 10px; line-height: 1.5; }
+.wa-share-status { margin: 0; font-size: 13px; font-weight: 700; min-height: 18px; }
+.wa-share-actions { display: flex; justify-content: flex-end; gap: 10px; padding: 12px 18px; border-top: 1px solid #e2e8f0; }
+.wa-share-actions button { padding: 9px 16px; border-radius: 10px; border: 1px solid #cbd5e1; background: #f8fafc; color: #0f172a; font-weight: 700; cursor: pointer; }
+html[data-theme="dark"] dialog.whatsapp-share-dialog { background: #0d211c; color: #f1f5f9; border-color: #1b3830; }
+html[data-theme="dark"] .wa-share-head,
+html[data-theme="dark"] .wa-share-actions { border-color: #1b3830; }
+html[data-theme="dark"] .wa-share-field label { color: #cbd5e1; }
+html[data-theme="dark"] .wa-share-field input,
+html[data-theme="dark"] .wa-share-field textarea { background: #071411; border-color: #1b3830; color: #f1f5f9; }
+html[data-theme="dark"] .wa-share-hint { background: rgba(16, 185, 129, 0.14); border-color: rgba(16, 185, 129, 0.35); color: #6ee7b7; }
+html[data-theme="dark"] .wa-share-actions button { background: #071411; border-color: #1b3830; color: #f1f5f9; }

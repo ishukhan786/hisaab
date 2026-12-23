@@ -24,6 +24,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   openWhatsApp: (phone, text) => ipcRenderer.invoke('open-whatsapp', phone, text),
   previewPDF: (options) => ipcRenderer.invoke('preview-pdf', options),
   savePDF: (suggestedName, options) => ipcRenderer.invoke('save-pdf', suggestedName, options),
+  sharePDFWhatsApp: (suggestedName, options) => ipcRenderer.invoke('share-pdf-whatsapp', suggestedName, options),
   openFile: (filePath) => ipcRenderer.invoke('open-file', filePath),
   showInFolder: (filePath) => ipcRenderer.invoke('show-in-folder', filePath),
   saveAutoBackup: (data, isSafety) => ipcRenderer.invoke('save-auto-backup', data, isSafety),

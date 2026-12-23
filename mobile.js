@@ -687,6 +687,10 @@
     $('m-party-range-open')?.addEventListener('click', () => triggerAndClose('party-date-filter-btn'));
     $('m-reset-filters-btn')?.addEventListener('click', () => triggerAndClose('reset-filters'));
     $('m-act-print')?.addEventListener('click', triggerActivePrint);
+    $('m-act-whatsapp')?.addEventListener('click', () => {
+      closeSheet();
+      setTimeout(() => window.HisaabShareReport?.('active'), 150);
+    });
     $('m-act-excel')?.addEventListener('click', () => triggerAndClose('export-open'));
     $('m-act-summary')?.addEventListener('click', () => triggerAndClose('summary-open'));
     $('m-act-parties')?.addEventListener('click', () => triggerAndClose('manage-branches'));

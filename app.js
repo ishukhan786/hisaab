@@ -245,11 +245,15 @@
         retrySave.onclick = () => {
           if (confirm('سرور پر نیا ڈیٹا آ چکا ہے۔ کیا آپ نیا ڈیٹا لوڈ کرنا چاہتے ہیں؟ (آپ کی مقامی غیر محفوظ تبدیلیاں تبدیل ہو جائیں گی)')) {
             cloudReady = true;
+            unsavedNative = false;
             storageRevision = conflictData.serverRevision || 0;
             if (conflictData.serverState) {
               state = migrate(conflictData.serverState);
+              window.HisaabState = state;
               if (!isWebMode) localStorage.setItem(KEY, JSON.stringify(state));
               render();
+              if (khataController?.render) khataController.render();
+              if (journalController?.reset) journalController.reset();
             }
             savedStatus();
           }
@@ -427,8 +431,12 @@
     if (allowAsyncDelta && !isWebMode && nativeStorage?.patch && !nativeNeedsInit && !dirtyFullSync) {
       return persistDeltaAsync();
     }
-    if (!allowAsyncDelta && !isWebMode && nativeStorage?.patchSync && !nativeNeedsInit && !dirtyFullSync && !patchInFlight) {
+    if (!allowAsyncDelta && !isWebMode && nativeStorage?.patchSync && !nativeNeedsInit && !dirtyFullSync) {
       try {
+        if (patchInFlight) {
+          const head = nativeStorage.load();
+          if (head?.status === 'ok' && Number.isSafeInteger(head.revision)) storageRevision = head.revision;
+        }
         const delta = buildRegisterDelta();
         const result = nativeStorage.patchSync(delta, storageRevision);
         if (result?.status === 'saved') {
@@ -443,6 +451,10 @@
       } catch (_) { /* fall through to full writeState */ }
     }
     try {
+      if (!isWebMode && nativeStorage && patchInFlight) {
+        const head = nativeStorage.load();
+        if (head?.status === 'ok' && Number.isSafeInteger(head.revision)) storageRevision = head.revision;
+      }
       writeState({ ...state, rows: state.rows.filter(populated) });
       dirtyFullSync = false;
       dirtyRegisterIds.clear();
@@ -3944,6 +3956,182 @@
     catch { alert('پرنٹ پیش منظر نہیں کھل سکا۔ دوبارہ کوشش کریں۔'); }
     finally { restoreTheme(); registerPrintActive = false; document.documentElement.style.removeProperty('--print-start-page'); document.body.inert = false; applyFilter(); }
   };
+
+  function normalizeWaPhoneNumber(raw) {
+    let d = englishDigits(String(raw || '')).replace(/\D/g, '');
+    if (!d) return '';
+    if (d.startsWith('00')) d = d.slice(2);
+    else if (d.startsWith('03') && d.length === 11) d = '92' + d.slice(1);
+    else if (d.startsWith('05') && d.length === 10) d = '971' + d.slice(1);
+    return d;
+  }
+
+  let waShareMode = 'register';
+  function buildRegisterShareText(rows) {
+    const party = selectedBranch.startsWith('b:') ? selectedBranch.slice(2) : selectedBranch === '__unassigned' ? 'بغیر پارٹی' : 'تمام پارٹیاں';
+    const dates = rows.map(r => r.entryDate || state.date).filter(Boolean).sort();
+    const period = dayMode() ? state.date : dates[0] === dates[dates.length - 1] ? dates[0] : `${dates[0]} تا ${dates[dates.length - 1]}`;
+    let totAed = 0n, totPkr = 0n, totBal = 0n;
+    for (const r of rows) {
+      const a = integerAmount(r.aed), p = integerAmount(r.pkr), b = integerAmount(r.balance);
+      if (a !== null) totAed += a;
+      if (p !== null) totPkr += p;
+      if (b !== null) totBal += b;
+    }
+    const currLabel = selectedBranch.startsWith('b:') && partyCurrency(party) === 'afn' ? 'افغانی' : 'روپیہ';
+    return [
+      `*${state.title || 'اندراج رجسٹر'} — رپورٹ*`,
+      `پارٹی: ${party}`,
+      `تاریخ: ${period}`,
+      `کل آرڈرز: ${rows.length}`,
+      `کل درہم (AED): ${formatted(totAed)}`,
+      `کل ${currLabel}: ${formatted(totPkr)}`,
+      totBal !== 0n ? `کل بیلنس: ${formatted(totBal)}` : ''
+    ].filter(Boolean).join('\n');
+  }
+
+  function buildSummaryShareText() {
+    const modeTitle = summaryMode === 'party' ? 'پارٹی وار خلاصہ' : summaryMode === 'monthly' ? 'ماہانہ اور کمیشن رپورٹ' : 'تاریخ وار خلاصہ';
+    const scope = $('summary-scope')?.textContent?.trim() || '';
+    const cnt = $('summary-count')?.textContent?.trim() || '0';
+    const aed = $('summary-aed')?.textContent?.trim() || '0';
+    const pkr = $('summary-pkr')?.innerText?.replace(/\s+/g, ' ').trim() || '0';
+    const bal = $('summary-balance')?.textContent?.trim() || '0';
+    return [
+      `*${state.title || 'اندراج رجسٹر'} — ${modeTitle}*`,
+      `تاریخ: ${today()}`,
+      scope,
+      `کل آرڈرز: ${cnt}`,
+      `کل درہم (AED): ${aed}`,
+      `کل روپیہ/افغانی: ${pkr}`,
+      bal !== '0' ? `کل بیلنس: ${bal}` : ''
+    ].filter(Boolean).join('\n');
+  }
+
+  function openWhatsAppShareDialog(mode = 'active') {
+    let resolvedMode = mode;
+    if (mode === 'active') {
+      if ($('summary-dialog')?.open) resolvedMode = 'summary';
+      else if (journalController?.isActive()) resolvedMode = 'journal';
+      else if (khataController?.isActive()) resolvedMode = 'khata';
+      else resolvedMode = 'register';
+    }
+    waShareMode = resolvedMode;
+
+    let phone = '';
+    let text = '';
+    if (resolvedMode === 'journal') {
+      const info = journalController?.getShareData?.();
+      if (!info?.valid) { alert('پہلے روزنامچے میں درست اندراجات درج کریں۔'); return; }
+      text = info.summaryText;
+    } else if (resolvedMode === 'khata') {
+      const info = khataController?.getShareData?.();
+      if (!info?.valid) { alert('شیئر کرنے کے لیے کوئی کھاتہ یا اندراج موجود نہیں ہے۔'); return; }
+      phone = normalizeWaPhoneNumber(info.phone || '');
+      text = info.summaryText;
+    } else if (resolvedMode === 'summary') {
+      text = buildSummaryShareText();
+    } else {
+      const rows = selectedRows();
+      if (!canOutput(rows)) return;
+      text = buildRegisterShareText(rows);
+    }
+
+    executeDirectWhatsAppShare(phone, text);
+  }
+  window.HisaabShareReport = openWhatsAppShareDialog;
+
+  let waShareBusy = false;
+  async function executeDirectWhatsAppShare(phone = '', text = '') {
+    if (waShareBusy || document.body.inert) return;
+    if (window.electronAPI?.sharePDFWhatsApp) {
+      waShareBusy = true;
+      const navBtn = $('share-pdf-whatsapp');
+      const sumBtn = $('summary-whatsapp');
+      if (navBtn) navBtn.disabled = true;
+      if (sumBtn) sumBtn.disabled = true;
+      if ($('save-state')) $('save-state').textContent = 'PDF رپورٹ تیار ہو رہی ہے…';
+      if (waShareMode === 'summary' && $('summary-status')) $('summary-status').textContent = 'PDF رپورٹ تیار ہو رہی ہے…';
+
+      let result = null;
+      try {
+        if (waShareMode === 'journal') {
+          result = await journalController.output(true, { shareWhatsApp: true, phone, text });
+        } else if (waShareMode === 'khata') {
+          result = await khataController.print({ shareWhatsApp: true, phone, text });
+        } else if (waShareMode === 'summary') {
+          document.body.inert = true;
+          await document.fonts.ready;
+          prepareSummaryOutput();
+          const restoreTheme = prepareForPrintTheme();
+          const modeLabel = summaryMode === 'party' ? 'پارٹی_وار' : summaryMode === 'monthly' ? 'ماہانہ_کمیشن' : 'تاریخ_وار';
+          try {
+            result = await window.electronAPI.sharePDFWhatsApp(`خلاصہ_${modeLabel}_${today()}.pdf`, { phone, text });
+          } finally {
+            restoreTheme();
+            document.body.inert = false;
+            clearReceiptOutput();
+          }
+        } else {
+          const rows = selectedRows();
+          if (canOutput(rows)) {
+            const party = selectedBranch.startsWith('b:') ? selectedBranch.slice(2) : selectedBranch === '__unassigned' ? 'بغیر پارٹی' : 'تمام پارٹیاں';
+            const dates = rows.map(r => r.entryDate || state.date).filter(Boolean).sort();
+            const date = dayMode() ? state.date : dates[0] === dates[dates.length - 1] ? dates[0] : `${dates[0]}_${dates[dates.length - 1]}`;
+            document.body.inert = true;
+            await document.fonts.ready;
+            preparePrint();
+            const restoreTheme = prepareForPrintTheme();
+            try {
+              result = await window.electronAPI.sharePDFWhatsApp(`${party}_${date}.pdf`, { phone, text });
+            } finally {
+              restoreTheme();
+              registerPrintActive = false;
+              document.documentElement.style.removeProperty('--print-start-page');
+              document.body.inert = false;
+              applyFilter();
+            }
+          }
+        }
+        if (result?.status === 'shared') {
+          if (result.filePath) recordSavedPdf(result.filePath);
+          const msg = result.fileCopied
+            ? '✓ PDF کاپی ہو گئی — WhatsApp میں Ctrl+V کر کے بھیجیں'
+            : '✓ PDF محفوظ ہو گئی اور WhatsApp کھل گیا — فائل اٹیچ کریں';
+          if ($('save-state')) $('save-state').textContent = msg;
+          if (waShareMode === 'summary' && $('summary-status')) $('summary-status').textContent = msg;
+        } else if (result?.status === 'busy') {
+          alert('پہلی PDF مکمل ہونے دیں۔');
+        } else if (result?.status === 'error') {
+          alert('PDF شیئر نہیں ہو سکی؛ دوبارہ کوشش کریں۔');
+        }
+      } catch (_) {
+        alert('WhatsApp شیئر میں مسئلہ پیش آیا۔ دوبارہ کوشش کریں۔');
+      } finally {
+        waShareBusy = false;
+        if (navBtn) navBtn.disabled = false;
+        if (sumBtn) sumBtn.disabled = false;
+      }
+      return;
+    }
+
+    // Web / Mobile fallback: open native share sheet or WhatsApp directly
+    if (!phone && navigator.share) {
+      try {
+        await navigator.share({ title: state.title || 'حساب رپورٹ', text });
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    const url = phone
+      ? `https://wa.me/${phone}?text=${encodeURIComponent(text)}`
+      : `https://wa.me/?text=${encodeURIComponent(text)}`;
+    window.open(url, '_blank', 'noopener,noreferrer');
+  }
+
+  $('share-pdf-whatsapp')?.addEventListener('click', () => openWhatsAppShareDialog('active'));
+  $('summary-whatsapp')?.addEventListener('click', () => openWhatsAppShareDialog('summary'));
   const topNavEl = document.querySelector('.top-nav');
   if (topNavEl && typeof ResizeObserver !== 'undefined') {
     const syncTopNavH = () => document.documentElement.style.setProperty('--top-nav-h', topNavEl.offsetHeight + 'px');
