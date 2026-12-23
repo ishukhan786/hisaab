@@ -9,6 +9,10 @@
   ],
   "rewrites": [
     {
+      "source": "/privacy",
+      "destination": "/privacy.html"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api"
     }
