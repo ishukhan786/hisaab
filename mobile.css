@@ -2021,3 +2021,232 @@
     box-shadow: 0 4px 14px rgba(5, 150, 105, 0.28);
   }
 }
+
+/* ==========================================================================
+   MOBILE LAYOUT POLISH & UI.CSS SPECIFICITY OVERRIDES (<= 768px)
+   Fixes topbar overlap, FAB styling/clipping, bottom nav chrome, duplicate
+   desktop widgets, keyboard shortcut footer, and responsive Janch Partal.
+   ========================================================================== */
+@media screen and (max-width: 768px) {
+  html,
+  body.app-shell {
+    overflow-x: clip !important;
+    max-width: 100vw !important;
+  }
+
+  /* 1. Hide desktop-only duplicate widgets on mobile */
+  html body.app-shell .help,
+  html body.app-shell .help.help-compact,
+  html body.app-shell .table-scroll-hint,
+  html body.app-shell #register-page .entry-empty-hint,
+  html body.app-shell #register-page .register-summary,
+  html body.app-shell #register-page .paper-foot {
+    display: none !important;
+  }
+
+  /* 2. Crisp, non-overlapping Mobile Topbar (beats .app-shell button) */
+  html body.app-shell .mobile-topbar {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 6px !important;
+    padding: max(8px, env(safe-area-inset-top, 8px)) 10px 8px 10px !important;
+    min-height: 54px !important;
+    box-sizing: border-box !important;
+    width: 100% !important;
+  }
+
+  html body.app-shell .m-top-brand {
+    gap: 6px !important;
+    flex: 0 0 auto !important;
+  }
+
+  html body.app-shell .m-top-logo {
+    width: 28px !important;
+    height: 28px !important;
+    border-radius: 7px !important;
+  }
+
+  html body.app-shell .m-top-brand-text strong {
+    font-size: 14.5px !important;
+    line-height: 1.2 !important;
+  }
+
+  html body.app-shell .mobile-topbar button.m-date-pill {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    max-width: 155px !important;
+    min-height: 34px !important;
+    height: 34px !important;
+    padding: 0 9px !important;
+    gap: 4px !important;
+    border-radius: 999px !important;
+    border: 1px solid var(--m-border) !important;
+    background: var(--m-bg) !important;
+    color: var(--m-text) !important;
+    font-size: 11.5px !important;
+    font-weight: 700 !important;
+    line-height: 1.2 !important;
+    box-shadow: none !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+  }
+
+  html body.app-shell .m-top-actions {
+    gap: 4px !important;
+    flex: 0 0 auto !important;
+  }
+
+  html body.app-shell .mobile-topbar button.m-icon-btn {
+    min-width: 34px !important;
+    width: 34px !important;
+    min-height: 34px !important;
+    height: 34px !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 10px !important;
+    background: transparent !important;
+    color: var(--m-text) !important;
+    box-shadow: none !important;
+    line-height: 1 !important;
+    font-size: 16px !important;
+  }
+
+  html body.app-shell .mobile-topbar button.m-icon-btn[aria-expanded="true"],
+  html body.app-shell .mobile-topbar button.m-icon-btn:active {
+    background: var(--m-primary-soft) !important;
+    color: var(--m-primary) !important;
+  }
+
+  /* 3. Clean Emerald Floating Action Button (+) — fully inside viewport */
+  html body.app-shell button.mobile-fab {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    position: fixed !important;
+    left: 16px !important;
+    right: auto !important;
+    bottom: calc(68px + 14px + env(safe-area-inset-bottom, 0px)) !important;
+    z-index: 98 !important;
+    width: 54px !important;
+    height: 54px !important;
+    min-width: 54px !important;
+    min-height: 54px !important;
+    padding: 0 !important;
+    border-radius: 50% !important;
+    border: none !important;
+    background: linear-gradient(135deg, #10b981 0%, #059669 60%, #047857 100%) !important;
+    color: #ffffff !important;
+    box-shadow: 0 10px 24px rgba(5, 150, 105, 0.42), 0 3px 8px rgba(0, 0, 0, 0.16) !important;
+    line-height: 1 !important;
+  }
+
+  html body.app-shell button.mobile-fab svg {
+    width: 24px !important;
+    height: 24px !important;
+    stroke: #ffffff !important;
+  }
+
+  /* 4. Native-App Style Bottom Navigation Bar (no grey button borders) */
+  html body.app-shell .mobile-bottom-nav {
+    display: grid !important;
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    gap: 2px !important;
+    padding: 6px 6px max(8px, env(safe-area-inset-bottom, 8px)) 6px !important;
+    background: var(--m-surface) !important;
+    border-top: 1px solid var(--m-border) !important;
+    box-shadow: 0 -4px 18px rgba(15, 23, 42, 0.08) !important;
+  }
+
+  html body.app-shell .mobile-bottom-nav button.m-nav-item {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 3px !important;
+    min-height: 48px !important;
+    min-width: 0 !important;
+    padding: 5px 2px !important;
+    border: none !important;
+    border-radius: 12px !important;
+    background: transparent !important;
+    color: var(--m-muted) !important;
+    box-shadow: none !important;
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    line-height: 1.2 !important;
+    transform: none !important;
+  }
+
+  html body.app-shell .mobile-bottom-nav button.m-nav-item.active {
+    background: var(--m-primary-soft) !important;
+    color: var(--m-primary) !important;
+  }
+
+  /* 5. Responsive Janch Partal (#register-audit-panel) — zero horizontal overflow */
+  html body.app-shell.m-audit-open #register-audit-panel,
+  html body.app-shell #register-audit-panel {
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    padding: 12px !important;
+    overflow: hidden !important;
+  }
+
+  html body.app-shell #register-audit-panel .audit-card-header,
+  html body.app-shell #register-audit-panel .audit-inline-bar,
+  html body.app-shell #register-audit-panel .audit-controls {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    gap: 8px !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  html body.app-shell #register-audit-panel input {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    flex: 1 1 110px !important;
+    min-height: 36px !important;
+  }
+
+  /* 6. Clean Mobile Sticky Summary & Audit Pill */
+  html body.app-shell .mobile-sticky-summary button.m-audit-pill {
+    border: 1px solid var(--m-border) !important;
+    background: var(--m-surface) !important;
+    color: var(--m-text) !important;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04) !important;
+    min-height: 40px !important;
+    line-height: 1.3 !important;
+    padding: 6px 12px !important;
+  }
+
+  html body.app-shell .m-empty-state button.m-empty-btn {
+    background: linear-gradient(135deg, #059669 0%, #047857 100%) !important;
+    color: #ffffff !important;
+    border: none !important;
+    border-radius: 12px !important;
+    padding: 10px 18px !important;
+    min-height: 42px !important;
+    line-height: 1.4 !important;
+    box-shadow: 0 4px 12px rgba(5, 150, 105, 0.28) !important;
+  }
+
+  /* Dark mode parity for mobile polish */
+  html[data-theme="dark"] body.app-shell .mobile-topbar button.m-date-pill {
+    background: #0d211c !important;
+    border-color: #1f473c !important;
+    color: #e2e8f0 !important;
+  }
+  html[data-theme="dark"] body.app-shell .mobile-bottom-nav {
+    background: #081713 !important;
+    border-top-color: #1b3830 !important;
+  }
+  html[data-theme="dark"] body.app-shell .mobile-sticky-summary button.m-audit-pill {
+    background: #0d211c !important;
+    border-color: #1f473c !important;
+    color: #e2e8f0 !important;
+  }
+}
