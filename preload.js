@@ -1,7 +1,11 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
+let perfMode = { gpu: true };
+try { perfMode = ipcRenderer.sendSync('perf-mode') || perfMode; } catch (_) {}
+
 contextBridge.exposeInMainWorld('electronAPI', {
   isElectron: true,
+  gpu: perfMode.gpu !== false,
   externalBackup: {
     status: () => ipcRenderer.invoke('external-backup-status'),
     detect: () => ipcRenderer.invoke('external-backup-detect'),

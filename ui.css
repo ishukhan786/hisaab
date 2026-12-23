@@ -12701,3 +12701,35 @@ html[data-theme="dark"] .wa-share-field input,
 html[data-theme="dark"] .wa-share-field textarea { background: #071411; border-color: #1b3830; color: #f1f5f9; }
 html[data-theme="dark"] .wa-share-hint { background: rgba(16, 185, 129, 0.14); border-color: rgba(16, 185, 129, 0.35); color: #6ee7b7; }
 html[data-theme="dark"] .wa-share-actions button { background: #071411; border-color: #1b3830; color: #f1f5f9; }
+
+/* Desktop App 60fps Performance Layer (Zero-Lag Scrolling, Typing & Compositing) */
+@media screen {
+  /* Kill expensive 70px-100px blurred infinite background orb animations on Desktop */
+  html.desktop-app[data-theme="dark"] body.app-shell::before,
+  html.desktop-app[data-theme="dark"] body.app-shell::after,
+  html.desktop-app .orb-item {
+    animation: none !important;
+    filter: none !important;
+    will-change: auto !important;
+  }
+  html.desktop-app[data-theme="dark"] body.app-shell {
+    background-attachment: scroll !important;
+  }
+  /* Eliminate heavy backdrop-filter blurs on software-rendered / desktop panels for instant repaint */
+  html.desktop-app header.top-nav,
+  html.desktop-app .party-tabs-bar,
+  html.desktop-app .audit-panel,
+  html.desktop-app .journal-calc-panel,
+  html.desktop-app.no-gpu * {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  /* Skip layout & paint for off-screen table rows in large Register, Roznamcha & Khata tables */
+  #rows > tr,
+  #journal-rows > tr,
+  #khata-rows > tr,
+  #khata-dir-rows > tr {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 44px;
+  }
+}

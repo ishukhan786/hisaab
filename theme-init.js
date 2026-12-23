@@ -1,5 +1,11 @@
 (function(){
   try {
+    if (window.electronAPI && window.electronAPI.isElectron) {
+      document.documentElement.classList.add('desktop-app');
+      if (window.electronAPI.gpu === false) {
+        document.documentElement.classList.add('no-gpu');
+      }
+    }
     var t = localStorage.getItem('hisaab-theme');
     if (!t && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
       t = 'dark';

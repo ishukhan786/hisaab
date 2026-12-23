@@ -299,7 +299,7 @@
    * @param {object} options
    * @returns {object}
    */
-  function mount({ getState, save, today, exportSheet, download }) {
+  function mount({ getState, save, today, exportSheet, download, markAccountDirty, markAccountDeleted, markEntryDirty, markEntryDeleted }) {
     const $ = id => document.getElementById(id);
     const getToday = () => (typeof today === 'function' ? today() : new Date().toISOString().slice(0, 10));
 
@@ -945,7 +945,8 @@
           inDate.value = r.date || getToday();
         }
         printDate.textContent = formatDisplayDate(inDate.value);
-        save(true);
+        markEntryDirty?.(khata.id, r);
+        save(true, true);
       };
       tdDate.append(inDate, printDate);
       tr.append(tdDate);
@@ -979,10 +980,12 @@
         if (wasDraft !== nowDraft || /سابقہ|opening/i.test(r.detail)) {
           recalculate(khata);
         }
-        save();
+        markEntryDirty?.(khata.id, r);
+        save(false, true);
       };
       inDetail.onblur = () => {
-        save(true);
+        markEntryDirty?.(khata.id, r);
+        save(true, true);
       };
       const finishAndJumpNext = () => {
         if (inBanam.value.trim()) {
@@ -1005,7 +1008,8 @@
           editingKhataRowIds.delete(r.id);
           syncKhataRowLock(tr, r);
           recalculate(khata);
-          save(true);
+          markEntryDirty?.(khata.id, r);
+          save(true, true);
         }
         const next = ensureDraft(khata, { appendNode: true });
         if (next) {
@@ -1070,7 +1074,8 @@
           ensureDraft(khata, { appendNode: true });
         }
         recalculate(khata);
-        save();
+        markEntryDirty?.(khata.id, r);
+        save(false, true);
       };
       inBanam.onblur = () => {
         const raw = inBanam.value.trim();
@@ -1080,7 +1085,8 @@
           printBanam.textContent = '';
           inBanam.classList.remove('is-invalid');
           recalculate(khata);
-          save(true);
+          markEntryDirty?.(khata.id, r);
+          save(true, true);
           return;
         }
         const val = parseAmount(raw);
@@ -1093,14 +1099,16 @@
           printJama.textContent = '';
           inBanam.classList.remove('is-invalid');
           recalculate(khata);
-          save(true);
+          markEntryDirty?.(khata.id, r);
+          save(true, true);
         } else {
           inBanam.classList.remove('is-invalid');
           inBanam.value = '';
           printBanam.textContent = '';
           r.debit = '';
           recalculate(khata);
-          save(true);
+          markEntryDirty?.(khata.id, r);
+          save(true, true);
         }
       };
       inBanam.onkeydown = e => {
@@ -1147,7 +1155,8 @@
           ensureDraft(khata, { appendNode: true });
         }
         recalculate(khata);
-        save();
+        markEntryDirty?.(khata.id, r);
+        save(false, true);
       };
       inJama.onblur = () => {
         const raw = inJama.value.trim();
@@ -1157,7 +1166,8 @@
           printJama.textContent = '';
           inJama.classList.remove('is-invalid');
           recalculate(khata);
-          save(true);
+          markEntryDirty?.(khata.id, r);
+          save(true, true);
           return;
         }
         const val = parseAmount(raw);
@@ -1170,14 +1180,16 @@
           printBanam.textContent = '';
           inJama.classList.remove('is-invalid');
           recalculate(khata);
-          save(true);
+          markEntryDirty?.(khata.id, r);
+          save(true, true);
         } else {
           inJama.classList.remove('is-invalid');
           inJama.value = '';
           printJama.textContent = '';
           r.credit = '';
           recalculate(khata);
-          save(true);
+          markEntryDirty?.(khata.id, r);
+          save(true, true);
         }
       };
       inJama.onkeydown = e => {
@@ -1220,7 +1232,8 @@
           }
           syncKhataRowLock(tr, r);
           recalculate(khata);
-          save(true);
+          markEntryDirty?.(khata.id, r);
+          save(true, true);
         } else {
           editingKhataRowIds.add(r.id);
           syncKhataRowLock(tr, r);
@@ -1243,11 +1256,12 @@
         }
         editingKhataRowIds.delete(r.id);
         khata.rows = khata.rows.filter(x => x.id !== r.id);
+        markEntryDeleted?.(khata.id, r.id);
         rowNodes.delete(r.id);
         tr.remove();
         ensureDraft(khata, { appendNode: true });
         recalculate(khata);
-        save(true);
+        save(true, true);
       };
       const actWrap = document.createElement('div');
       actWrap.className = 'khata-row-actions';

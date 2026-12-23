@@ -63,7 +63,8 @@ class ExternalBackup{
    temp=path.join(dir,'.tmp-'+randomUUID());
    const handle=await fs.open(temp,'wx');
    try{
-    await handle.writeFile(JSON.stringify(data,null,2),'utf8');
+    const isLarge=(data?.rows?.length||0)>500||(data?.journal?.rows?.length||0)>500||(data?.khatas?.length||0)>100;
+    await handle.writeFile(isLarge?JSON.stringify(data):JSON.stringify(data,null,2),'utf8');
     await handle.sync();
    }finally{
     await handle.close();

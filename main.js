@@ -13,20 +13,44 @@ process.on('unhandledRejection', reason => {
 });
 
 // P6: Only set App User Model ID on Windows platform
+// Performance: GPU acceleration is ON by default (smooth scrolling, typing and animations).
+// If the GPU process ever crashes on this PC, a flag file is written and the next launch
+// automatically falls back to software rendering, so the app stays stable on weak drivers.
+const fsSyncPerf = require('fs');
+let GPU_FALLBACK_FLAG = null;
+let gpuDisabled = process.argv.includes('--disable-gpu') || process.env.HISAAB_DISABLE_GPU === '1';
 if (process.platform === 'win32') {
-  // Prevent Chromium GPU process exit_code=34 (context lost / non-ASCII shader cache path) on Windows
-  app.disableHardwareAcceleration();
+  // The canonical userData path contains Urdu characters; Chromium's shader disk cache
+  // crashes (exit_code=34) on non-ASCII paths, so keep that cache off while using the GPU.
   app.commandLine.appendSwitch('disable-gpu-shader-disk-cache');
   app.setAppUserModelId('com.ishtiaquddin.hisaab');
   try {
-    const fsSync = require('fs');
     const appData = app.getPath('appData');
     const canonicalUserData = path.join(appData, 'حساب');
     app.setPath('userData', canonicalUserData);
+    GPU_FALLBACK_FLAG = path.join(canonicalUserData, 'gpu-fallback.flag');
+    if (fsSyncPerf.existsSync(GPU_FALLBACK_FLAG)) gpuDisabled = true;
   } catch (err) {
     console.warn('Could not set canonical userData path:', err);
   }
 }
+if (gpuDisabled) {
+  app.disableHardwareAcceleration();
+} else {
+  app.commandLine.appendSwitch('enable-gpu-rasterization');
+}
+// Larger V8 heap avoids GC stalls when lakhs of register / roznamcha / khata rows are loaded.
+app.commandLine.appendSwitch('js-flags', '--max-old-space-size=4096');
+app.on('child-process-gone', (_event, details) => {
+  if (details?.type !== 'GPU' || details.reason === 'clean-exit' || gpuDisabled || !GPU_FALLBACK_FLAG) return;
+  try {
+    fsSyncPerf.mkdirSync(path.dirname(GPU_FALLBACK_FLAG), { recursive: true });
+    fsSyncPerf.writeFileSync(GPU_FALLBACK_FLAG, `${new Date().toISOString()} ${details.reason} ${details.exitCode}\n`);
+  } catch (_) {}
+});
+ipcMain.on('perf-mode', (event) => {
+  event.returnValue = { gpu: !gpuDisabled };
+});
 
 // Single instance lock enforcement
 const gotTheLock = app.requestSingleInstanceLock();
@@ -554,7 +578,8 @@ ipcMain.handle('save-auto-backup', async (event, data, isSafety = false) => {
     const target = path.join(dir, filename);
     const temp = path.join(dir, `.tmp-${randomUUID()}.json`);
 
-    await fs.writeFile(temp, JSON.stringify(data, null, 2), 'utf-8');
+    const isLarge = (data.rows?.length || 0) > 500 || (data.journal?.rows?.length || 0) > 500 || (data.khatas?.length || 0) > 100;
+    await fs.writeFile(temp, isLarge ? JSON.stringify(data) : JSON.stringify(data, null, 2), 'utf-8');
     await fs.rename(temp, target);
 
     // Retention policy: keep 30 auto-backups, and 10 safety snapshots
@@ -667,7 +692,10 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      spellcheck: false
+      spellcheck: false,
+      // Cache compiled JS (app.js, khata.js, ...) so later launches start faster.
+      v8CacheOptions: 'bypassHeatCheck',
+      backgroundThrottling: true
     },
     show: false
   });

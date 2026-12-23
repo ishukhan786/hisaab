@@ -29,7 +29,7 @@
       return result;
     }).filter(hasData)};
   }
-  function mount({getState,save,today,exportSheet}){
+  function mount({getState,save,today,exportSheet,markDirty,markDeleted}){
     const $=id=>document.getElementById(id),nodes=new Map();let undo=null;
     const data=()=>getState().journal;
     const active=()=>document.body.classList.contains('journal-view');
@@ -114,7 +114,7 @@
         tr.dataset.journalPopulated = String(populated);
         const sCell=tr._sTd||tr.querySelector('.journal-serial');
         if(sCell)sCell.textContent=populated?String(serial++):'＋';
-        for(const k of ['debit','credit']){const input=tr._inputs?.[k]||tr.querySelector('[data-journal="'+k+'"]');const inv= (k==='debit'?d:c)===null;input.setCustomValidity(inv?'صرف مثبت مکمل رقم لکھیں':'');input.setAttribute('aria-invalid',String(inv));}
+        for(const k of ['debit','credit']){const input=tr._inputs?.[k]||tr.querySelector('[data-journal="'+k+'"]');const inv= (k==='debit'?d:c)===null;const prop=k==='debit'?'_invD':'_invC';if(tr[prop]!==inv){tr[prop]=inv;input.setCustomValidity(inv?'صرف مثبت مکمل رقم لکھیں':'');input.setAttribute('aria-invalid',String(inv));}}
         if(d===null||c===null){valid=false;dayValid=false;}else{balance+=c-d;debit+=d;credit+=c;}
         const balCell=tr._balTd||tr.querySelector('.journal-balance');
         if(!populated){if(balCell._balKey!=='empty'){balCell._balKey='empty';balCell.classList.remove('is-jama','is-banam');balCell.replaceChildren();}}
@@ -198,7 +198,7 @@
         const td=document.createElement('td');const input=document.createElement(key==='detail'?'textarea':'input');input.dataset.journal=key;input.value=r[key];input.setAttribute('aria-label',key==='detail'?'تفصیل':key==='debit'?'بنام':'جمع');input.autocomplete='off';
         tr._inputs[key]=input;
         if(key==='detail'){input.rows=1;input.maxLength=2000;input.placeholder='تفصیل لکھیں…';}else{input.inputMode='numeric';input.className='journal-money';input.maxLength=30;input.placeholder='0';}
-        input.addEventListener('input',e=>{if(e.isComposing||input.readOnly)return;const wasPopulated=hasData(r);if(key!=='detail')input.value=digits(input.value);else{const v=formatAllah(input.value);if(v!==input.value){const pos=input.selectionStart,diff=v.length-input.value.length;input.value=v;if(pos!==null){const np=Math.max(0,pos+diff);input.setSelectionRange(np,np);}}}r[key]=input.value;if(!wasPopulated&&hasData(r)){editingJournalIds.add(r.id);syncJournalRowLock(tr,r);}const draft=ensureDraft();if(!nodes.has(draft.id))addNode(draft);if(key!=='detail'||wasPopulated!==hasData(r))recalculate();save();});
+        input.addEventListener('input',e=>{if(e.isComposing||input.readOnly)return;const wasPopulated=hasData(r);if(key!=='detail')input.value=digits(input.value);else{const v=formatAllah(input.value);if(v!==input.value){const pos=input.selectionStart,diff=v.length-input.value.length;input.value=v;if(pos!==null){const np=Math.max(0,pos+diff);input.setSelectionRange(np,np);}}}r[key]=input.value;if(!wasPopulated&&hasData(r)){editingJournalIds.add(r.id);syncJournalRowLock(tr,r);}const draft=ensureDraft();if(!nodes.has(draft.id))addNode(draft);if(key!=='detail'||wasPopulated!==hasData(r))recalculate();markDirty?.(r);save(false,true);});
         input.addEventListener('paste', e => {
           if (input.readOnly) { e.preventDefault(); return; }
           const pasteData = (e.clipboardData || window.clipboardData)?.getData('text');
@@ -221,10 +221,11 @@
           const draft = ensureDraft();
           if (!nodes.has(draft.id)) addNode(draft);
           recalculate();
-          save();
+          markDirty?.(r);
+          save(false,true);
         });
         input.addEventListener('compositionend',()=>input.dispatchEvent(new Event('input')));
-        input.addEventListener('blur',()=>{if(input.readOnly)return;if(key!=='detail'&&input.value.trim()&&amount(input.value)!==null){input.value=format(amount(input.value));r[key]=input.value;}save(true);});
+        input.addEventListener('blur',()=>{if(input.readOnly)return;if(key!=='detail'&&input.value.trim()&&amount(input.value)!==null){input.value=format(amount(input.value));r[key]=input.value;}markDirty?.(r);save(true,true);});
         input.addEventListener('keydown', e => {
           if (e.isComposing || input.readOnly) return;
           const finishAndJumpNext = () => {
@@ -236,7 +237,8 @@
               editingJournalIds.delete(r.id);
               syncJournalRowLock(tr, r);
               recalculate();
-              save(true);
+              markDirty?.(r);
+              save(true, true);
             }
             const next = ensureDraft();
             if (!nodes.has(next.id)) addNode(next);
@@ -297,7 +299,8 @@
           }
           syncJournalRowLock(tr,r);
           recalculate();
-          save(true);
+          markDirty?.(r);
+          save(true,true);
         }else{
           editingJournalIds.add(r.id);
           syncJournalRowLock(tr,r);
@@ -319,8 +322,9 @@
         }
         editingJournalIds.delete(r.id);
         data().rows=data().rows.filter(x=>x.id!==r.id);
+        markDeleted?.(r.id);
         refresh();
-        save(true);
+        save(true,true);
       };
 
       tr._editBtn=editBtn;
@@ -331,7 +335,8 @@
       syncJournalRowLock(tr, r);
       (container||$('journal-rows')).append(tr);
     }
-    function refresh(){cachedOpeningDate=null;cachedOpeningResult=null;jIndexLen=-1;editingJournalIds.clear();if(!data())getState().journal={date:today(),rows:[]};$('journal-date').value=data().date;$('journal-cash-count').value=data().cashCounts?.[data().date]||'';ensureDraft();nodes.clear();$('journal-rows').replaceChildren();const fragment=document.createDocumentFragment();rowsForDate(data().date).forEach(r=>addNode(r,fragment));$('journal-rows').append(fragment);recalculate();}
+    let needsRefresh=false;
+    function refresh(){needsRefresh=false;cachedOpeningDate=null;cachedOpeningResult=null;jIndexLen=-1;editingJournalIds.clear();if(!data())getState().journal={date:today(),rows:[]};$('journal-date').value=data().date;$('journal-cash-count').value=data().cashCounts?.[data().date]||'';ensureDraft();nodes.clear();$('journal-rows').replaceChildren();const fragment=document.createDocumentFragment();rowsForDate(data().date).forEach(r=>addNode(r,fragment));$('journal-rows').append(fragment);recalculate();}
     function setPage(journal){document.body.classList.toggle('journal-view',journal);document.body.classList.remove('khata-view');$('register-page').hidden=journal;$('journal-page').hidden=!journal;const khataPage=$('khata-page');if(khataPage)khataPage.hidden=true;const viewKhata=$('view-khata');if(viewKhata){viewKhata.setAttribute('aria-pressed','false');viewKhata.setAttribute('aria-selected','false');viewKhata.classList.remove('active');}$('range-drawer').hidden=true;for(const [id,sel] of [['view-register',!journal],['view-journal',journal]]){$(id).setAttribute('aria-pressed',String(sel));$(id).setAttribute('aria-selected',String(sel));$(id).classList.toggle('active',sel);}if(journal){if(data())data().date=today();refresh();}try{localStorage.setItem('hisaab-workspace',journal?'journal':'register');}catch{}}
     $('journal-cash-count').addEventListener('input',e=>{
       const input=e.target;input.value=digits(input.value);
@@ -376,7 +381,7 @@
     });
     $('journal-excel')?.addEventListener('click', () => exportExcel());
     function add(){const row=ensureDraft();if(!nodes.has(row.id))addNode(row);nodes.get(row.id).querySelector('textarea').focus();}
-    $('journal-undo').onclick=()=>{if(!undo)return;data().rows.splice(Math.min(undo.index,data().rows.length),0,undo.row);data().date=undo.row.date;undo=null;refresh();save(true);};
+    $('journal-undo').onclick=()=>{if(!undo)return;data().rows.splice(Math.min(undo.index,data().rows.length),0,undo.row);data().date=undo.row.date;markDirty?.(undo.row);undo=null;refresh();save(true,true);};
     function preparePrint(){
       recalculate();
       const urduDateEl = $('journal-print-date-urdu');
@@ -420,8 +425,297 @@
       ].join('\n');
       return { valid: (rows.length > 0 || Boolean(data()?.cashCounts?.[d]?.trim())) && recalculate(), fileName: 'روزنامچہ_' + d + '.pdf', landscape: false, phone: '', summaryText };
     }
-    if(data())data().date=today();refresh();
-    return {isActive:active,refresh,reset:()=>{undo=null;refresh();},add,preparePrint,output,exportExcel,getShareData};
+    if(data())data().date=today();
+    if(active())refresh(); else needsRefresh=true;
+
+    // Roznamcha Top Section Hide / Unhide Toggle
+    const J_TOP_KEY = 'hisaab-journal-top-hidden-v1';
+    const jTopBtn = $('journal-toggle-top-btn');
+    let jTopHidden = false;
+    try { jTopHidden = localStorage.getItem(J_TOP_KEY) === '1'; } catch (_) {}
+    function syncJournalTopUI() {
+      document.body.classList.toggle('journal-top-hidden', jTopHidden);
+      if (jTopBtn) {
+        jTopBtn.setAttribute('aria-pressed', String(jTopHidden));
+        jTopBtn.textContent = jTopHidden ? '▼ اوپر والا حصہ دکھائیں' : '▲ اوپر والا حصہ چھپائیں';
+      }
+    }
+    syncJournalTopUI();
+    jTopBtn?.addEventListener('click', () => {
+      jTopHidden = !jTopHidden;
+      try { localStorage.setItem(J_TOP_KEY, jTopHidden ? '1' : '0'); } catch (_) {}
+      syncJournalTopUI();
+    });
+
+    // Roznamcha Executive Calculator (+, -, *, /, %, Drag, History, Alt+C)
+    const calcBtn = $('journal-calc-btn');
+    const calcPanel = $('journal-calc-panel');
+    const calcDisplay = $('jcalc-display');
+    const calcExprEl = $('jcalc-expr');
+    const calcStatusEl = $('jcalc-status');
+    const calcHistEl = $('jcalc-history');
+    const calcClearHistBtn = $('jcalc-clear-hist');
+    const calcGrid = calcPanel?.querySelector('.jcalc-grid');
+    const calcDragHandle = $('jcalc-drag-handle');
+    let calcExpr = '';
+    let calcJustEvaluated = false;
+    const calcHistory = [];
+    let lastActiveJournalRowId = null;
+
+    $('journal-rows')?.addEventListener('focusin', e => {
+      const tr = e.target?.closest?.('tr[data-journal-id]');
+      if (tr) lastActiveJournalRowId = tr.dataset.journalId;
+    });
+
+    function safeEvalMath(rawExpr) {
+      const cleaned = String(rawExpr || '').replace(/,/g, '').replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-').trim();
+      if (!cleaned || !/^[0-9+\-*/%.()\s]+$/.test(cleaned)) return null;
+      const tokens = cleaned.match(/\d+(?:\.\d+)?|\.\d+|[+\-*/%()]/g);
+      if (!tokens) return null;
+      let pos = 0;
+      const peek = () => tokens[pos];
+      const next = () => tokens[pos++];
+      function parseExpr() {
+        let val = parseTerm();
+        while (peek() === '+' || peek() === '-') {
+          const op = next();
+          const rhs = parseTerm();
+          val = op === '+' ? val + rhs : val - rhs;
+        }
+        return val;
+      }
+      function parseTerm() {
+        let val = parseFactor();
+        while (peek() === '*' || peek() === '/' || peek() === '%') {
+          const op = next();
+          const rhs = parseFactor();
+          if (op === '*') val *= rhs;
+          else if (op === '/') { if (rhs === 0) throw new Error('div0'); val /= rhs; }
+          else val = val % rhs;
+        }
+        return val;
+      }
+      function parseFactor() {
+        if (peek() === '+') { next(); return parseFactor(); }
+        if (peek() === '-') { next(); return -parseFactor(); }
+        if (peek() === '(') {
+          next();
+          const v = parseExpr();
+          if (peek() === ')') next();
+          return v;
+        }
+        const tok = next();
+        const num = Number(tok);
+        if (!Number.isFinite(num)) throw new Error('nan');
+        return num;
+      }
+      try {
+        const res = parseExpr();
+        if (pos !== tokens.length || !Number.isFinite(res)) return null;
+        return Math.round(res * 1e6) / 1e6;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function formatCalcNumber(num) {
+      if (num === null || !Number.isFinite(num)) return 'Error';
+      const [intPart, decPart] = String(num).split('.');
+      const formattedInt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+      return decPart !== undefined ? `${formattedInt}.${decPart}` : formattedInt;
+    }
+
+    function updateCalcScreen(exprStr, displayStr) {
+      if (calcExprEl) calcExprEl.textContent = exprStr;
+      if (calcDisplay) calcDisplay.value = displayStr;
+    }
+
+    function renderCalcHistory() {
+      if (!calcHistEl) return;
+      const hasHist = calcHistory.length > 0;
+      calcHistEl.hidden = !hasHist;
+      if (calcClearHistBtn) calcClearHistBtn.hidden = !hasHist;
+      if (!hasHist) { calcHistEl.replaceChildren(); return; }
+      const frag = document.createDocumentFragment();
+      for (const item of calcHistory) {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'jcalc-hist-chip';
+        chip.dataset.val = String(item.res);
+        chip.textContent = `${item.expr} = ${item.pretty}`;
+        chip.title = 'کلک کر کے نتیجہ لوڈ کریں';
+        frag.append(chip);
+      }
+      calcHistEl.replaceChildren(frag);
+    }
+
+    calcHistEl?.addEventListener('click', e => {
+      const chip = e.target?.closest?.('.jcalc-hist-chip');
+      if (!chip) return;
+      calcExpr = chip.dataset.val || '';
+      calcJustEvaluated = true;
+      updateCalcScreen('', formatCalcNumber(Number(calcExpr)));
+      calcDisplay?.focus();
+    });
+    calcClearHistBtn?.addEventListener('click', () => {
+      calcHistory.length = 0;
+      renderCalcHistory();
+      calcDisplay?.focus();
+    });
+
+    function handleCalcInput(val) {
+      if (calcStatusEl) calcStatusEl.textContent = '';
+      if (val === 'clear') {
+        calcExpr = '';
+        calcJustEvaluated = false;
+        updateCalcScreen('', '0');
+        return;
+      }
+      if (val === 'back') {
+        if (calcJustEvaluated) {
+          calcExpr = '';
+          calcJustEvaluated = false;
+          updateCalcScreen('', '0');
+          return;
+        }
+        calcExpr = calcExpr.slice(0, -1);
+        updateCalcScreen(calcExpr, calcExpr || '0');
+        return;
+      }
+      if (val === '=') {
+        if (!calcExpr) return;
+        const res = safeEvalMath(calcExpr);
+        if (res === null) {
+          updateCalcScreen(calcExpr + ' =', 'Error');
+          calcJustEvaluated = true;
+          return;
+        }
+        const pretty = formatCalcNumber(res);
+        if (/[+\-*/%]/.test(calcExpr)) {
+          calcHistory.unshift({ expr: calcExpr, res, pretty });
+          if (calcHistory.length > 6) calcHistory.pop();
+          renderCalcHistory();
+        }
+        updateCalcScreen(calcExpr + ' =', pretty);
+        calcExpr = String(res);
+        calcJustEvaluated = true;
+        return;
+      }
+      const isOp = ['+', '-', '*', '/', '%'].includes(val);
+      if (calcJustEvaluated) {
+        calcJustEvaluated = false;
+        if (!isOp) calcExpr = '';
+      }
+      if (isOp) {
+        if (!calcExpr && val !== '-') return;
+        if (/[+\-*/%]$/.test(calcExpr)) calcExpr = calcExpr.slice(0, -1);
+      }
+      calcExpr += val;
+      updateCalcScreen(calcExpr, calcExpr);
+    }
+
+    function toggleCalc(open) {
+      if (!calcPanel || !calcBtn) return;
+      const next = typeof open === 'boolean' ? open : calcPanel.hidden;
+      calcPanel.hidden = !next;
+      calcBtn.setAttribute('aria-expanded', String(next));
+      if (next) calcDisplay?.focus();
+    }
+
+    calcBtn?.addEventListener('click', () => toggleCalc());
+    $('jcalc-close')?.addEventListener('click', () => toggleCalc(false));
+    calcGrid?.addEventListener('click', e => {
+      const btn = e.target?.closest?.('[data-calc]');
+      if (btn) handleCalcInput(btn.dataset.calc);
+    });
+    calcDisplay?.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === '=') { e.preventDefault(); handleCalcInput('='); return; }
+      if (e.key === 'Escape') { e.preventDefault(); toggleCalc(false); return; }
+      if (e.key === 'Backspace') { e.preventDefault(); handleCalcInput('back'); return; }
+      if (e.key === 'c' || e.key === 'C' || e.key === 'Delete') { e.preventDefault(); handleCalcInput('clear'); return; }
+      if (/^[0-9+\-*/%.]$/.test(e.key)) { e.preventDefault(); handleCalcInput(e.key); }
+    });
+    calcDisplay?.addEventListener('input', () => {
+      calcExpr = digits(calcDisplay.value).replace(/[^0-9+\-*/%.]/g, '');
+      calcDisplay.value = calcExpr || '0';
+    });
+
+    // Global Alt+C shortcut inside Roznamcha
+    document.addEventListener('keydown', e => {
+      if (active() && e.altKey && !e.ctrlKey && !e.metaKey && (e.code === 'KeyC' || e.key.toLowerCase() === 'c')) {
+        e.preventDefault();
+        toggleCalc();
+      }
+    });
+
+    // 60fps GPU-accelerated drag on header
+    if (calcDragHandle && calcPanel) {
+      let dragX = 0, dragY = 0, startX = 0, startY = 0, dragging = false, rafDrag = false;
+      const applyDrag = () => {
+        rafDrag = false;
+        calcPanel.style.transform = `translate3d(${dragX}px, ${dragY}px, 0)`;
+      };
+      calcDragHandle.addEventListener('pointerdown', e => {
+        if (e.target?.closest?.('button')) return;
+        dragging = true;
+        startX = e.clientX - dragX;
+        startY = e.clientY - dragY;
+        calcDragHandle.setPointerCapture?.(e.pointerId);
+      });
+      calcDragHandle.addEventListener('pointermove', e => {
+        if (!dragging) return;
+        dragX = e.clientX - startX;
+        dragY = e.clientY - startY;
+        if (!rafDrag) { rafDrag = true; requestAnimationFrame(applyDrag); }
+      });
+      const endDrag = () => { dragging = false; };
+      calcDragHandle.addEventListener('pointerup', endDrag);
+      calcDragHandle.addEventListener('pointercancel', endDrag);
+    }
+
+    function getCalcIntResult() {
+      const evaluated = calcExpr ? safeEvalMath(calcExpr) : safeEvalMath(calcDisplay?.value || '0');
+      if (evaluated === null) return null;
+      return String(Math.round(Math.abs(evaluated)));
+    }
+
+    $('jcalc-copy')?.addEventListener('click', async () => {
+      const val = calcDisplay?.value?.replace(/,/g, '') || '0';
+      try {
+        await navigator.clipboard?.writeText(val);
+        if (calcStatusEl) calcStatusEl.textContent = '✓ کاپی ہو گیا';
+      } catch (_) {}
+    });
+
+    function insertCalcToJournal(field) {
+      const amt = getCalcIntResult();
+      if (!amt || amt === '0') {
+        if (calcStatusEl) calcStatusEl.textContent = 'پہلے رقم حساب کریں';
+        return;
+      }
+      let row = lastActiveJournalRowId ? rowsForDate(data().date).find(x => x.id === lastActiveJournalRowId) : null;
+      if (row && hasData(row) && !editingJournalIds.has(row.id)) row = null;
+      if (!row) row = ensureDraft();
+      if (!nodes.has(row.id)) addNode(row);
+      const tr = nodes.get(row.id);
+      const inp = tr?._inputs?.[field];
+      if (inp) {
+        row[field] = format(BigInt(amt));
+        inp.value = row[field];
+        editingJournalIds.add(row.id);
+        syncJournalRowLock(tr, row);
+        recalculate();
+        markDirty?.(row);
+        save(true, true);
+        if (calcStatusEl) calcStatusEl.textContent = field === 'credit' ? '✓ جمع میں شامل' : '✓ بنام میں شامل';
+        tr.scrollIntoView({ block: 'nearest' });
+        tr._inputs?.detail?.focus();
+      }
+    }
+    $('jcalc-to-credit')?.addEventListener('click', () => insertCalcToJournal('credit'));
+    $('jcalc-to-debit')?.addEventListener('click', () => insertCalcToJournal('debit'));
+
+    return {isActive:active,refresh,reset:()=>{undo=null;if(active())refresh();else{cachedOpeningDate=null;cachedOpeningResult=null;jIndexLen=-1;needsRefresh=true;}},add,preparePrint,output,exportExcel,getShareData};
   }
   window.HisaabJournal={normalize,mount};
 })();

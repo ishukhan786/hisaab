@@ -344,6 +344,12 @@
   // Fast delta tracking for O(1) non-blocking SQLite saves even at 1M+ entries
   const dirtyRegisterIds = new Set();
   const deletedRegisterIds = new Set();
+  const dirtyJournalIds = new Set();
+  const deletedJournalIds = new Set();
+  const dirtyKhataAccountIds = new Set();
+  const deletedKhataAccountIds = new Set();
+  const dirtyKhataEntryKeys = new Set(); // `${khataId}\0${rowId}`
+  const deletedKhataEntryIds = new Set(); // `${khataId}:${rowId}`
   let dirtyFullSync = !!nativeNeedsInit;
   let patchInFlight = false;
   let patchQueued = false;
@@ -360,10 +366,55 @@
     deletedRegisterIds.add(id);
     invalidateRowIndex();
   }
-  function markFullDirty() {
-    dirtyFullSync = true;
+  function markJournalDirty(row) {
+    if (!row || !row.id) return;
+    dirtyJournalIds.add(row.id);
+    deletedJournalIds.delete(row.id);
+  }
+  function markJournalDeleted(id) {
+    if (!id) return;
+    dirtyJournalIds.delete(id);
+    deletedJournalIds.add(id);
+  }
+  function markKhataAccountDirty(khata) {
+    if (!khata || !khata.id) return;
+    dirtyKhataAccountIds.add(khata.id);
+    deletedKhataAccountIds.delete(khata.id);
+  }
+  function markKhataAccountDeleted(khataId) {
+    if (!khataId) return;
+    dirtyKhataAccountIds.delete(khataId);
+    deletedKhataAccountIds.add(khataId);
+  }
+  function markKhataEntryDirty(khataId, row) {
+    if (!khataId || !row || !row.id) return;
+    dirtyKhataEntryKeys.add(`${khataId}\0${row.id}`);
+    deletedKhataEntryIds.delete(`${khataId}:${row.id}`);
+  }
+  function markKhataEntryDeleted(khataId, rowId) {
+    if (!khataId || !rowId) return;
+    dirtyKhataEntryKeys.delete(`${khataId}\0${rowId}`);
+    deletedKhataEntryIds.add(`${khataId}:${rowId}`);
+  }
+  function clearAllDirtyTrackers() {
     dirtyRegisterIds.clear();
     deletedRegisterIds.clear();
+    dirtyJournalIds.clear();
+    deletedJournalIds.clear();
+    dirtyKhataAccountIds.clear();
+    deletedKhataAccountIds.clear();
+    dirtyKhataEntryKeys.clear();
+    deletedKhataEntryIds.clear();
+  }
+  function hasAnyDirtyDeltas() {
+    return dirtyRegisterIds.size > 0 || deletedRegisterIds.size > 0 ||
+      dirtyJournalIds.size > 0 || deletedJournalIds.size > 0 ||
+      dirtyKhataAccountIds.size > 0 || deletedKhataAccountIds.size > 0 ||
+      dirtyKhataEntryKeys.size > 0 || deletedKhataEntryIds.size > 0;
+  }
+  function markFullDirty() {
+    dirtyFullSync = true;
+    clearAllDirtyTrackers();
     invalidateRowIndex();
   }
 
@@ -380,6 +431,49 @@
         regDeletes.push(id);
       }
     }
+
+    const journalUpserts = [];
+    const journalDeletes = [...deletedJournalIds];
+    if (dirtyJournalIds.size > 0 && Array.isArray(state.journal?.rows)) {
+      const jRows = state.journal.rows;
+      for (let i = 0; i < jRows.length; i++) {
+        const jr = jRows[i];
+        if (jr && dirtyJournalIds.has(jr.id)) {
+          if ((jr.detail && jr.detail.trim()) || (jr.debit && jr.debit.trim()) || (jr.credit && jr.credit.trim())) {
+            journalUpserts.push({ row: jr, position: i });
+          } else {
+            journalDeletes.push(jr.id);
+          }
+        }
+      }
+    }
+
+    const khataAccountUpserts = [];
+    const khataAccountDeletes = [...deletedKhataAccountIds];
+    const khataEntryUpserts = [];
+    const khataEntryDeletes = [...deletedKhataEntryIds];
+    if ((dirtyKhataAccountIds.size > 0 || dirtyKhataEntryKeys.size > 0) && Array.isArray(state.khatas)) {
+      for (let ki = 0; ki < state.khatas.length; ki++) {
+        const k = state.khatas[ki];
+        if (!k) continue;
+        if (dirtyKhataAccountIds.has(k.id)) {
+          khataAccountUpserts.push({ khata: k, position: ki });
+        }
+        if (dirtyKhataEntryKeys.size > 0 && Array.isArray(k.rows)) {
+          for (let ri = 0; ri < k.rows.length; ri++) {
+            const kr = k.rows[ri];
+            if (kr && dirtyKhataEntryKeys.has(`${k.id}\0${kr.id}`)) {
+              if ((kr.detail && kr.detail.trim()) || (kr.debit && kr.debit.trim()) || (kr.credit && kr.credit.trim())) {
+                khataEntryUpserts.push({ khataId: k.id, row: kr, position: ri });
+              } else {
+                khataEntryDeletes.push(`${k.id}:${kr.id}`);
+              }
+            }
+          }
+        }
+      }
+    }
+
     const meta = {
       ...state,
       rows: undefined,
@@ -387,32 +481,54 @@
       journal: { ...state.journal, rows: undefined },
       khatas: state.khatas !== undefined ? [] : undefined
     };
-    return { metadata: meta, branches: state.branches, registerUpserts: regUpserts, registerDeletes: regDeletes };
+    return {
+      metadata: meta,
+      branches: state.branches,
+      registerUpserts: regUpserts,
+      registerDeletes: regDeletes,
+      journalUpserts,
+      journalDeletes,
+      khataAccountUpserts,
+      khataAccountDeletes,
+      khataEntryUpserts,
+      khataEntryDeletes
+    };
   }
 
   function persistDeltaAsync() {
     if (!nativeStorage?.patch || nativeNeedsInit || dirtyFullSync || isWebMode) return false;
     if (patchInFlight) { patchQueued = true; return true; }
     const delta = buildRegisterDelta();
-    const sentDirty = new Set(dirtyRegisterIds);
-    const sentDeleted = new Set(deletedRegisterIds);
-    dirtyRegisterIds.clear();
-    deletedRegisterIds.clear();
+    const sentRegDirty = new Set(dirtyRegisterIds);
+    const sentRegDeleted = new Set(deletedRegisterIds);
+    const sentJDirty = new Set(dirtyJournalIds);
+    const sentJDeleted = new Set(deletedJournalIds);
+    const sentKAccDirty = new Set(dirtyKhataAccountIds);
+    const sentKAccDeleted = new Set(deletedKhataAccountIds);
+    const sentKEntDirty = new Set(dirtyKhataEntryKeys);
+    const sentKEntDeleted = new Set(deletedKhataEntryIds);
+    clearAllDirtyTrackers();
     patchInFlight = true;
     nativeStorage.patch(delta, storageRevision).then(result => {
       patchInFlight = false;
       if (result?.status === 'saved') {
         storageRevision = result.revision;
-        unsavedNative = dirtyRegisterIds.size > 0 || deletedRegisterIds.size > 0 || patchQueued;
+        unsavedNative = hasAnyDirtyDeltas() || patchQueued;
         savedStatus();
         document.dispatchEvent(new Event('hisaab:saved'));
-        if (patchQueued || dirtyRegisterIds.size > 0 || deletedRegisterIds.size > 0) {
+        if (patchQueued || hasAnyDirtyDeltas()) {
           patchQueued = false;
           persistDeltaAsync();
         }
       } else {
-        sentDirty.forEach(id => dirtyRegisterIds.add(id));
-        sentDeleted.forEach(id => deletedRegisterIds.add(id));
+        sentRegDirty.forEach(id => dirtyRegisterIds.add(id));
+        sentRegDeleted.forEach(id => deletedRegisterIds.add(id));
+        sentJDirty.forEach(id => dirtyJournalIds.add(id));
+        sentJDeleted.forEach(id => deletedJournalIds.add(id));
+        sentKAccDirty.forEach(id => dirtyKhataAccountIds.add(id));
+        sentKAccDeleted.forEach(id => deletedKhataAccountIds.add(id));
+        sentKEntDirty.forEach(k => dirtyKhataEntryKeys.add(k));
+        sentKEntDeleted.forEach(id => deletedKhataEntryIds.add(id));
         dirtyFullSync = true;
         persist();
       }
@@ -442,8 +558,7 @@
         if (result?.status === 'saved') {
           storageRevision = result.revision;
           unsavedNative = false;
-          dirtyRegisterIds.clear();
-          deletedRegisterIds.clear();
+          clearAllDirtyTrackers();
           savedStatus();
           document.dispatchEvent(new Event('hisaab:saved'));
           return true;
@@ -457,8 +572,7 @@
       }
       writeState({ ...state, rows: state.rows.filter(populated) });
       dirtyFullSync = false;
-      dirtyRegisterIds.clear();
-      deletedRegisterIds.clear();
+      clearAllDirtyTrackers();
       if (!isWebMode) { savedStatus(); document.dispatchEvent(new Event('hisaab:saved')); }
       return true;
     } catch {
@@ -488,7 +602,7 @@
     return true;
   }
   retrySave.onclick = () => { if (storageReadFailed) location.reload(); else flushSave(true); };
-  window.addEventListener('beforeunload', event => { if (unsavedNative || saveDebounceTimer || dirtyRegisterIds.size || deletedRegisterIds.size) flushSave(true); if (unsavedNative || unsavedDisk) { event.preventDefault(); event.returnValue = ''; } });
+  window.addEventListener('beforeunload', event => { if (unsavedNative || saveDebounceTimer || hasAnyDirtyDeltas()) flushSave(true); if (unsavedNative || unsavedDisk) { event.preventDefault(); event.returnValue = ''; } });
 
   // O(1) Lazy + Incremental Row Indexer for 1,000,000+ entries
   let rowIndexVersion = 0;
@@ -2397,9 +2511,12 @@
     clearTimeout(diskSyncTimer);
     diskSyncTimer = setTimeout(() => { diskSyncTimer = null; flushDiskFileNow(); }, 120);
   }
+  let lastAutoBackupRev = -1;
   async function executeAutoBackup(isSafety = false) {
     if (isWebMode && !cloudReady) return { status: 'error' };
+    if (!isSafety && nativeStorage && lastAutoBackupRev === storageRevision) return { status: 'skipped' };
     const clean = { ...state, rows: state.rows.filter(populated) };
+    if (!isSafety && nativeStorage) lastAutoBackupRev = storageRevision;
     if (!isWebMode) await window.HisaabExternalBackup?.save(clean);
     if (!isWebMode && autoBackupHandle && !isSafety) {
       await flushDiskFileNow();
@@ -2433,7 +2550,8 @@
   }
   function scheduleAutoBackup(immediate = false) {
     clearTimeout(autoBackupTimer);
-    const delay = immediate ? 100 : (state.rows.length > 5000 ? 30000 : 2500);
+    const totalEntries = state.rows.length + (state.journal?.rows?.length || 0) + (state.khatas?.length || 0);
+    const delay = immediate ? 100 : (totalEntries > 2000 ? 45000 : totalEntries > 500 ? 15000 : 4000);
     autoBackupTimer = setTimeout(() => executeAutoBackup(false), delay);
   }
   async function makeSafetyBackup() {
@@ -4414,9 +4532,9 @@
   }
 
   render();
-  journalController = window.HisaabJournal.mount({ getState: () => state, save, today, exportSheet: (rows, name) => download(window.HisaabExcel.create(rows), name) });
+  journalController = window.HisaabJournal.mount({ getState: () => state, save, today, exportSheet: (rows, name) => download(window.HisaabExcel.create(rows), name), markDirty: markJournalDirty, markDeleted: markJournalDeleted });
   if (window.HisaabKhata) {
-    khataController = window.HisaabKhata.mount({ getState: () => state, save, today, exportSheet: (rows, name) => download(window.HisaabExcel.create(rows), name), download });
+    khataController = window.HisaabKhata.mount({ getState: () => state, save, today, exportSheet: (rows, name) => download(window.HisaabExcel.create(rows), name), download, markAccountDirty: markKhataAccountDirty, markAccountDeleted: markKhataAccountDeleted, markEntryDirty: markKhataEntryDirty, markEntryDeleted: markKhataEntryDeleted });
   }
   /* FIX-39: Avoid save() before initMongoWebState in web mode */
   if (!isWebMode) {

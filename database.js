@@ -430,6 +430,10 @@ class HisaabDatabase {
     const regDeletes = Array.isArray(delta.registerDeletes) ? delta.registerDeletes : [];
     const jUpserts = Array.isArray(delta.journalUpserts) ? delta.journalUpserts : [];
     const jDeletes = Array.isArray(delta.journalDeletes) ? delta.journalDeletes : [];
+    const kAccUpserts = Array.isArray(delta.khataAccountUpserts) ? delta.khataAccountUpserts : [];
+    const kAccDeletes = Array.isArray(delta.khataAccountDeletes) ? delta.khataAccountDeletes : [];
+    const kEntUpserts = Array.isArray(delta.khataEntryUpserts) ? delta.khataEntryUpserts : [];
+    const kEntDeletes = Array.isArray(delta.khataEntryDeletes) ? delta.khataEntryDeletes : [];
 
     for (const item of regUpserts) {
       validateRegisterRow(item.row, parties, null, false);
@@ -437,6 +441,23 @@ class HisaabDatabase {
     for (const item of jUpserts) {
       const row = item.row;
       if (!row || !text(row.id, 99) || !validDate(row.date) || !text(row.detail, 2000) || !text(row.debit, 40) || !text(row.credit, 40)) invalid('journal entry');
+    }
+    for (const item of kAccUpserts) {
+      const khata = item.khata;
+      const code = typeof khata?.code === 'string' ? khata.code.trim().toUpperCase() : '';
+      if (!khata || !text(khata.id, 99) || !khata.id.trim() || !code || !text(khata.name, 300) || !khata.name.trim()) invalid('khata profile');
+      if (khata.mobile !== undefined && !text(khata.mobile, 40)) invalid('khata mobile');
+      if (khata.address !== undefined && !text(khata.address, 300)) invalid('khata address');
+      if (khata.creditLimit !== undefined && !text(khata.creditLimit, 40)) invalid('khata creditLimit');
+      if (khata.openingBalance !== undefined && !text(khata.openingBalance, 40)) invalid('khata openingBalance');
+      if (khata.openingType !== undefined && !['debit', 'credit'].includes(khata.openingType)) invalid('khata openingType');
+      if (khata.openingDate !== undefined && khata.openingDate !== '' && !validDate(khata.openingDate)) invalid('khata openingDate');
+      if (khata.currency !== undefined && !['pkr', 'aed'].includes(khata.currency)) invalid('khata currency');
+    }
+    for (const item of kEntUpserts) {
+      const r = item.row;
+      if (!item.khataId || !text(item.khataId, 99) || !r || !text(r.id, 99) || !validDate(r.date) || !text(r.detail, 2000) || !validKhataAmount(r.debit) || !validKhataAmount(r.credit)) invalid('khata entry');
+      if (r.debit.trim() && r.credit.trim()) invalid('khata double-sided entry');
     }
 
     const result = this.db.transaction(() => {
@@ -466,6 +487,25 @@ class HisaabDatabase {
         const r = item.row;
         const rec = { id: r.id, position: item.position | 0, entry_date: r.date, data: JSON.stringify(r) };
         this.statements.journal_entries.put.run(rec);
+      }
+      for (const id of kAccDeletes) {
+        if (typeof id === 'string') {
+          this.statements.khata_accounts.remove.run(id);
+          this.db.prepare('DELETE FROM khata_entries WHERE khata_id=?').run(id);
+        }
+      }
+      for (const item of kAccUpserts) {
+        const k = item.khata;
+        const rec = { id: k.id, position: item.position | 0, code: k.code.trim().toUpperCase(), data: JSON.stringify({ ...k, rows: k.rows !== undefined ? [] : undefined }) };
+        this.statements.khata_accounts.put.run(rec);
+      }
+      for (const id of kEntDeletes) {
+        if (typeof id === 'string') this.statements.khata_entries.remove.run(id);
+      }
+      for (const item of kEntUpserts) {
+        const r = item.row;
+        const rec = { id: `${item.khataId}:${r.id}`, khata_id: item.khataId, position: item.position | 0, entry_date: r.date, data: JSON.stringify(r) };
+        this.statements.khata_entries.put.run(rec);
       }
       if (Array.isArray(delta.trash)) {
         this.statements.trash_entries.clear.run();

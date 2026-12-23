@@ -741,16 +741,27 @@
     ].filter(Boolean);
 
     const mo = new MutationObserver(scheduleSync);
-    for (const el of observeTargets) {
-      mo.observe(el, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'class'] });
-    }
     const bodyMo = new MutationObserver(scheduleSync);
-    bodyMo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    let observersActive = false;
+    function syncObservers() {
+      if (isMobile() && !observersActive) {
+        observersActive = true;
+        for (const el of observeTargets) {
+          mo.observe(el, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'class'] });
+        }
+        bodyMo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+      } else if (!isMobile() && observersActive) {
+        observersActive = false;
+        mo.disconnect();
+        bodyMo.disconnect();
+      }
+    }
     const htmlMo = new MutationObserver(syncThemeIcon);
     htmlMo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
     document.addEventListener('hisaab:saved', scheduleSync);
-    mq.addEventListener?.('change', scheduleSync);
+    mq.addEventListener?.('change', () => { syncObservers(); scheduleSync(); });
+    syncObservers();
     scheduleSync();
   }
 

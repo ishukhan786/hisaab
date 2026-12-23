@@ -346,17 +346,22 @@
         };
       }
 
-      /* Automatic 30-Minute Periodic Sync + On-Visibility-Hidden Sync */
+      /* Automatic 30-Minute Periodic Sync + Throttled On-Visibility-Hidden Sync */
+      let lastHiddenSyncAt = 0;
       if (periodicTimer) clearInterval(periodicTimer);
       periodicTimer = setInterval(() => {
         if (!config.folder || working || typeof snapshot !== 'function') return;
         try {
+          lastHiddenSyncAt = Date.now();
           write(snapshot()).catch(() => {});
         } catch (_) {}
       }, 30 * 60 * 1000);
 
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'hidden' && config.folder && !working && typeof snapshot === 'function') {
+          const now = Date.now();
+          if (now - lastHiddenSyncAt < 5 * 60 * 1000) return;
+          lastHiddenSyncAt = now;
           try {
             write(snapshot()).catch(() => {});
           } catch (_) {}
