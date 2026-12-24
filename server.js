@@ -643,7 +643,11 @@ app.post('/api/auth/change-password', requireAuth, async (req, res) => {
     const validCurrent = currentHash.length === user.passwordHash.length &&
       crypto.timingSafeEqual(Buffer.from(currentHash), Buffer.from(user.passwordHash));
     if (!validCurrent) return res.status(401).json({ status: 'error', message: 'Current password is incorrect.' });
+    const callerIsAdmin = user.key === 'owner' || user.role === 'admin';
     if (newUsername && newUsername.toLowerCase() !== user.username.toLowerCase()) {
+      if (!callerIsAdmin) {
+        return res.status(403).json({ status: 'error', message: 'Only admin can change username.' });
+      }
       const taken = await findUserByUsername(newUsername);
       if (taken && String(taken._id) !== String(user._id)) {
         return res.status(409).json({ status: 'error', message: 'Username is already taken.' });
@@ -986,6 +990,50 @@ app.post('/api/admin/view-user', requireAuth, requireAdmin, async (req, res) => 
     res.json({ status: 'ok', viewAs });
   } catch (error) {
     res.status(500).json({ status: 'error', message: 'Could not switch workspace.' });
+  }
+});
+
+app.put('/api/admin/users/:id', requireAuth, requireAdmin, async (req, res) => {
+  const param = String(req.params.id || '').trim();
+  if (!param) return res.status(400).json({ status: 'error', message: 'Invalid user ID' });
+  try {
+    await connectDb();
+    const user = mongoose.isValidObjectId(param)
+      ? await HisaabAuthUser.findById(param)
+      : await findUserByUsername(param);
+    if (!user) return res.status(404).json({ status: 'error', message: 'User not found' });
+
+    const newUsername = String(req.body?.newUsername || '').trim();
+    const newPassword = String(req.body?.newPassword || '').trim();
+    if (!newUsername && !newPassword) {
+      return res.status(400).json({ status: 'error', message: 'Provide a new username or password.' });
+    }
+    if (newPassword && newPassword.length < 4) {
+      return res.status(400).json({ status: 'error', message: 'Password must be at least 4 characters.' });
+    }
+    if (newUsername && newUsername.toLowerCase() !== user.username.toLowerCase()) {
+      if (newUsername.length < 2 || newUsername.length > 40) {
+        return res.status(400).json({ status: 'error', message: 'Username must be 2 to 40 characters.' });
+      }
+      const taken = await findUserByUsername(newUsername);
+      if (taken && String(taken._id) !== String(user._id)) {
+        return res.status(409).json({ status: 'error', message: 'Username is already taken.' });
+      }
+      user.username = newUsername;
+    }
+    if (newPassword) {
+      const salt = crypto.randomBytes(16).toString('hex');
+      user.passwordSalt = salt;
+      user.passwordHash = hashPassword(newPassword, salt);
+    }
+    user.tokenVersion = Number(user.tokenVersion || 1) + 1;
+    user.updatedAt = new Date();
+    if (typeof user.save === 'function') {
+      await user.save();
+    }
+    res.json({ status: 'ok', username: user.username });
+  } catch (error) {
+    res.status(500).json({ status: 'error', message: 'Could not update user credentials.' });
   }
 });
 
