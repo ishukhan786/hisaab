@@ -12733,3 +12733,16 @@ html[data-theme="dark"] .wa-share-actions button { background: #071411; border-c
     contain-intrinsic-size: auto 44px;
   }
 }
+
+/* Universal Share Anywhere Button */
+.btn-share-nav,
+.summary-export-btns .btn-share-any {
+  background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%) !important;
+  color: #ffffff !important;
+  border: 1px solid #075985 !important;
+  font-weight: 700 !important;
+}
+.btn-share-nav:hover:not(:disabled),
+.summary-export-btns .btn-share-any:hover:not(:disabled) {
+  background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%) !important;
+}

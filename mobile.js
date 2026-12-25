@@ -689,7 +689,11 @@
     $('m-act-print')?.addEventListener('click', triggerActivePrint);
     $('m-act-whatsapp')?.addEventListener('click', () => {
       closeSheet();
-      setTimeout(() => window.HisaabShareReport?.('active'), 150);
+      setTimeout(() => window.HisaabShareReport?.('active', 'whatsapp'), 150);
+    });
+    $('m-act-share-any')?.addEventListener('click', () => {
+      closeSheet();
+      setTimeout(() => window.HisaabShareReport?.('active', 'anywhere'), 150);
     });
     $('m-act-excel')?.addEventListener('click', () => triggerAndClose('export-open'));
     $('m-act-summary')?.addEventListener('click', () => triggerAndClose('summary-open'));

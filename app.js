@@ -4126,7 +4126,7 @@
     ].filter(Boolean).join('\n');
   }
 
-  function openWhatsAppShareDialog(mode = 'active') {
+  function openWhatsAppShareDialog(mode = 'active', targetChannel = 'whatsapp') {
     let resolvedMode = mode;
     if (mode === 'active') {
       if ($('summary-dialog')?.open) resolvedMode = 'summary';
@@ -4155,28 +4155,35 @@
       text = buildRegisterShareText(rows);
     }
 
-    executeDirectWhatsAppShare(phone, text);
+    executeDirectWhatsAppShare(phone, text, targetChannel);
   }
   window.HisaabShareReport = openWhatsAppShareDialog;
 
   let waShareBusy = false;
-  async function executeDirectWhatsAppShare(phone = '', text = '') {
+  async function executeDirectWhatsAppShare(phone = '', text = '', targetChannel = 'whatsapp') {
     if (waShareBusy || document.body.inert) return;
-    if (window.electronAPI?.sharePDFWhatsApp) {
+    const isAny = targetChannel === 'anywhere';
+    const electronFn = isAny ? window.electronAPI?.sharePDFAnywhere : window.electronAPI?.sharePDFWhatsApp;
+    if (electronFn) {
       waShareBusy = true;
       const navBtn = $('share-pdf-whatsapp');
+      const anyBtn = $('share-pdf-any');
       const sumBtn = $('summary-whatsapp');
+      const sumAnyBtn = $('summary-share-any');
       if (navBtn) navBtn.disabled = true;
+      if (anyBtn) anyBtn.disabled = true;
       if (sumBtn) sumBtn.disabled = true;
+      if (sumAnyBtn) sumAnyBtn.disabled = true;
       if ($('save-state')) $('save-state').textContent = 'PDF رپورٹ تیار ہو رہی ہے…';
       if (waShareMode === 'summary' && $('summary-status')) $('summary-status').textContent = 'PDF رپورٹ تیار ہو رہی ہے…';
 
       let result = null;
+      const shareOpts = isAny ? { shareAnywhere: true } : { shareWhatsApp: true, phone, text };
       try {
         if (waShareMode === 'journal') {
-          result = await journalController.output(true, { shareWhatsApp: true, phone, text });
+          result = await journalController.output(true, shareOpts);
         } else if (waShareMode === 'khata') {
-          result = await khataController.print({ shareWhatsApp: true, phone, text });
+          result = await khataController.print(shareOpts);
         } else if (waShareMode === 'summary') {
           document.body.inert = true;
           await document.fonts.ready;
@@ -4184,7 +4191,7 @@
           const restoreTheme = prepareForPrintTheme();
           const modeLabel = summaryMode === 'party' ? 'پارٹی_وار' : summaryMode === 'monthly' ? 'ماہانہ_کمیشن' : 'تاریخ_وار';
           try {
-            result = await window.electronAPI.sharePDFWhatsApp(`خلاصہ_${modeLabel}_${today()}.pdf`, { phone, text });
+            result = await electronFn(`خلاصہ_${modeLabel}_${today()}.pdf`, isAny ? {} : { phone, text });
           } finally {
             restoreTheme();
             document.body.inert = false;
@@ -4201,7 +4208,7 @@
             preparePrint();
             const restoreTheme = prepareForPrintTheme();
             try {
-              result = await window.electronAPI.sharePDFWhatsApp(`${party}_${date}.pdf`, { phone, text });
+              result = await electronFn(`${party}_${date}.pdf`, isAny ? {} : { phone, text });
             } finally {
               restoreTheme();
               registerPrintActive = false;
@@ -4213,9 +4220,13 @@
         }
         if (result?.status === 'shared') {
           if (result.filePath) recordSavedPdf(result.filePath);
-          const msg = result.fileCopied
-            ? '✓ PDF کاپی ہو گئی — WhatsApp میں Ctrl+V کر کے بھیجیں'
-            : '✓ PDF محفوظ ہو گئی اور WhatsApp کھل گیا — فائل اٹیچ کریں';
+          const msg = isAny
+            ? (result.fileCopied
+              ? '✓ PDF کاپی ہو گئی اور فولڈر کھل گیا — کسی بھی ایپ میں Ctrl+V یا ڈریگ کر کے بھیجیں'
+              : '✓ PDF محفوظ ہو گئی اور فولڈر کھل گیا — کسی بھی ایپ میں شیئر کریں')
+            : (result.fileCopied
+              ? '✓ PDF کاپی ہو گئی — WhatsApp میں Ctrl+V کر کے بھیجیں'
+              : '✓ PDF محفوظ ہو گئی اور WhatsApp کھل گیا — فائل اٹیچ کریں');
           if ($('save-state')) $('save-state').textContent = msg;
           if (waShareMode === 'summary' && $('summary-status')) $('summary-status').textContent = msg;
         } else if (result?.status === 'busy') {
@@ -4224,17 +4235,19 @@
           alert('PDF شیئر نہیں ہو سکی؛ دوبارہ کوشش کریں۔');
         }
       } catch (_) {
-        alert('WhatsApp شیئر میں مسئلہ پیش آیا۔ دوبارہ کوشش کریں۔');
+        alert('رپورٹ شیئر کرنے میں مسئلہ پیش آیا۔ دوبارہ کوشش کریں۔');
       } finally {
         waShareBusy = false;
         if (navBtn) navBtn.disabled = false;
+        if (anyBtn) anyBtn.disabled = false;
         if (sumBtn) sumBtn.disabled = false;
+        if (sumAnyBtn) sumAnyBtn.disabled = false;
       }
       return;
     }
 
-    // Web / Mobile fallback: open native share sheet or WhatsApp directly
-    if (!phone && navigator.share) {
+    // Web / Mobile: Native OS Share Sheet for "anywhere" or when no phone given
+    if ((isAny || !phone) && navigator.share) {
       try {
         await navigator.share({ title: state.title || 'حساب رپورٹ', text });
         return;
@@ -4242,14 +4255,24 @@
         if (err && err.name === 'AbortError') return;
       }
     }
+    if (isAny) {
+      try {
+        await navigator.clipboard?.writeText(text);
+        if ($('save-state')) $('save-state').textContent = '✓ رپورٹ کا خلاصہ کاپی ہو گیا — کسی بھی ایپ میں پیسٹ کریں';
+        if (waShareMode === 'summary' && $('summary-status')) $('summary-status').textContent = '✓ خلاصہ کاپی ہو گیا — کسی بھی ایپ میں پیسٹ کریں';
+        return;
+      } catch (_) {}
+    }
     const url = phone
       ? `https://wa.me/${phone}?text=${encodeURIComponent(text)}`
       : `https://wa.me/?text=${encodeURIComponent(text)}`;
     window.open(url, '_blank', 'noopener,noreferrer');
   }
 
-  $('share-pdf-whatsapp')?.addEventListener('click', () => openWhatsAppShareDialog('active'));
-  $('summary-whatsapp')?.addEventListener('click', () => openWhatsAppShareDialog('summary'));
+  $('share-pdf-whatsapp')?.addEventListener('click', () => openWhatsAppShareDialog('active', 'whatsapp'));
+  $('share-pdf-any')?.addEventListener('click', () => openWhatsAppShareDialog('active', 'anywhere'));
+  $('summary-whatsapp')?.addEventListener('click', () => openWhatsAppShareDialog('summary', 'whatsapp'));
+  $('summary-share-any')?.addEventListener('click', () => openWhatsAppShareDialog('summary', 'anywhere'));
   const topNavEl = document.querySelector('.top-nav');
   if (topNavEl && typeof ResizeObserver !== 'undefined') {
     const syncTopNavH = () => document.documentElement.style.setProperty('--top-nav-h', topNavEl.offsetHeight + 'px');

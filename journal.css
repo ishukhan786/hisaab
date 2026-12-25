@@ -592,3 +592,67 @@ html .app-shell .journal-table :is(.journal-balance,#journal-closing) .bal-tag {
     color: #fda4af;
   }
 }
+
+/* Roznamcha Quick Tags Bar (matches Khata quick tags) */
+@media screen {
+  .journal-quick-tags-bar {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0 0 10px 0;
+    padding: 7px 12px;
+    border-radius: 12px;
+    border: 1px solid #d5e5dc;
+    background: #f6fbf8;
+  }
+  .journal-quick-tags {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .journal-quick-tags-lbl {
+    font-size: 12px;
+    font-weight: 700;
+    color: #466656;
+  }
+  html body.app-shell button.journal-quick-tag {
+    height: 28px !important;
+    min-height: 28px !important;
+    padding: 0 11px !important;
+    border-radius: 999px !important;
+    border: 1px solid #b7d7c5 !important;
+    background: #ffffff !important;
+    color: #14533c !important;
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    line-height: 1.2 !important;
+    box-shadow: none !important;
+    cursor: pointer;
+    transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.1s ease;
+  }
+  html body.app-shell button.journal-quick-tag:hover {
+    background: #dcfce7 !important;
+    border-color: #34d399 !important;
+    color: #065f46 !important;
+    transform: translateY(-1px);
+  }
+  html[data-theme="dark"] .journal-quick-tags-bar {
+    background: #0b1f19;
+    border-color: #1b3830;
+  }
+  html[data-theme="dark"] .journal-quick-tags-lbl {
+    color: #9bcbb2;
+  }
+  html[data-theme="dark"] body.app-shell button.journal-quick-tag {
+    background: #142a1f !important;
+    border-color: rgba(52, 211, 153, 0.28) !important;
+    color: #a7f3d0 !important;
+  }
+  html[data-theme="dark"] body.app-shell button.journal-quick-tag:hover {
+    background: #1a3b2c !important;
+    border-color: #34d399 !important;
+  }
+}

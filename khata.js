@@ -2003,11 +2003,13 @@
         try {
           const safeName = (khata.name || 'کھاتہ').replace(/[<>:"/\\|?*]/g, '_');
           const fileName = `لیجر_${safeName}_${dateSuffix}.pdf`;
-          const result = (options?.shareWhatsApp && window.electronAPI?.sharePDFWhatsApp)
-            ? await window.electronAPI.sharePDFWhatsApp(fileName, { landscape: false, phone: options.phone, text: options.text })
-            : options?.savePDF && window.electronAPI?.savePDF
-              ? await window.electronAPI.savePDF(fileName, { landscape: false })
-              : await window.electronAPI.previewPDF({ landscape: false });
+          const result = (options?.shareAnywhere && window.electronAPI?.sharePDFAnywhere)
+            ? await window.electronAPI.sharePDFAnywhere(fileName, { landscape: false })
+            : (options?.shareWhatsApp && window.electronAPI?.sharePDFWhatsApp)
+              ? await window.electronAPI.sharePDFWhatsApp(fileName, { landscape: false, phone: options.phone, text: options.text })
+              : options?.savePDF && window.electronAPI?.savePDF
+                ? await window.electronAPI.savePDF(fileName, { landscape: false })
+                : await window.electronAPI.previewPDF({ landscape: false });
           if (result?.status === 'error') {
             alert('پرنٹ پیش منظر نہیں کھل سکا۔ دوبارہ کوشش کریں۔');
           }
@@ -2260,11 +2262,13 @@
         }
         document.body.inert = true;
         try {
-          const result = (options?.shareWhatsApp && window.electronAPI?.sharePDFWhatsApp)
-            ? await window.electronAPI.sharePDFWhatsApp(fileName, { landscape: false, phone: options.phone, text: options.text })
-            : options?.savePDF && window.electronAPI?.savePDF
-              ? await window.electronAPI.savePDF(fileName, { landscape: false })
-              : await window.electronAPI.previewPDF({ landscape: false });
+          const result = (options?.shareAnywhere && window.electronAPI?.sharePDFAnywhere)
+            ? await window.electronAPI.sharePDFAnywhere(fileName, { landscape: false })
+            : (options?.shareWhatsApp && window.electronAPI?.sharePDFWhatsApp)
+              ? await window.electronAPI.sharePDFWhatsApp(fileName, { landscape: false, phone: options.phone, text: options.text })
+              : options?.savePDF && window.electronAPI?.savePDF
+                ? await window.electronAPI.savePDF(fileName, { landscape: false })
+                : await window.electronAPI.previewPDF({ landscape: false });
           if (result?.status === 'error') {
             alert('پرنٹ پیش منظر نہیں کھل سکا۔ دوبارہ کوشش کریں۔');
           }
@@ -2992,11 +2996,13 @@
         document.body.inert = true;
         try {
           const fileName = `عارضی_کھاتہ_${getToday()}.pdf`;
-          const result = (options?.shareWhatsApp && window.electronAPI?.sharePDFWhatsApp)
-            ? await window.electronAPI.sharePDFWhatsApp(fileName, { landscape: false, phone: options.phone, text: options.text })
-            : options?.savePDF && window.electronAPI?.savePDF
-              ? await window.electronAPI.savePDF(fileName, { landscape: false })
-              : await window.electronAPI.previewPDF({ landscape: false });
+          const result = (options?.shareAnywhere && window.electronAPI?.sharePDFAnywhere)
+            ? await window.electronAPI.sharePDFAnywhere(fileName, { landscape: false })
+            : (options?.shareWhatsApp && window.electronAPI?.sharePDFWhatsApp)
+              ? await window.electronAPI.sharePDFWhatsApp(fileName, { landscape: false, phone: options.phone, text: options.text })
+              : options?.savePDF && window.electronAPI?.savePDF
+                ? await window.electronAPI.savePDF(fileName, { landscape: false })
+                : await window.electronAPI.previewPDF({ landscape: false });
           if (result?.status === 'error') {
             alert('پرنٹ پیش منظر نہیں کھل سکا۔ دوبارہ کوشش کریں۔');
           }

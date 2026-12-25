@@ -392,7 +392,7 @@
     window.addEventListener('afterprint', () => {
       document.querySelectorAll('.journal-delete').forEach(btn => btn.style.removeProperty('display'));
     });
-    async function output(pdf=false, options={}){if(!selected().length&&!data().cashCounts?.[data().date]?.trim()){alert('اس تاریخ پر کوئی انٹری موجود نہیں ہے۔');return;}if(!recalculate()){alert('پرنٹ سے پہلے روزنامچے کی رقم درست کریں۔');return;}await document.fonts.ready;preparePrint();const restoreTheme=window.prepareForPrintTheme?window.prepareForPrintTheme():null;if(!window.electronAPI?.previewPDF){try{window.print();}finally{restoreTheme?.();document.querySelectorAll('.journal-delete').forEach(btn => btn.style.removeProperty('display'));}return;}if(document.body.inert){restoreTheme?.();return;}document.body.inert=true;try{const fileName='روزنامچہ_'+data().date+'.pdf';const result=(options?.shareWhatsApp&&window.electronAPI?.sharePDFWhatsApp)?await window.electronAPI.sharePDFWhatsApp(fileName,{landscape:false,phone:options.phone,text:options.text}):pdf?await window.electronAPI.savePDF(fileName,{landscape:false}):await window.electronAPI.previewPDF({landscape:false});if(result?.status==='error')alert('روزنامچہ محفوظ یا پرنٹ نہیں ہو سکا۔ دوبارہ کوشش کریں۔');return result;}catch{alert('روزنامچہ محفوظ یا پرنٹ نہیں ہو سکا۔ دوبارہ کوشش کریں۔');}finally{document.body.inert=false;restoreTheme?.();document.querySelectorAll('.journal-delete').forEach(btn => btn.style.removeProperty('display'));}}
+    async function output(pdf=false, options={}){if(!selected().length&&!data().cashCounts?.[data().date]?.trim()){alert('اس تاریخ پر کوئی انٹری موجود نہیں ہے۔');return;}if(!recalculate()){alert('پرنٹ سے پہلے روزنامچے کی رقم درست کریں۔');return;}await document.fonts.ready;preparePrint();const restoreTheme=window.prepareForPrintTheme?window.prepareForPrintTheme():null;if(!window.electronAPI?.previewPDF){try{window.print();}finally{restoreTheme?.();document.querySelectorAll('.journal-delete').forEach(btn => btn.style.removeProperty('display'));}return;}if(document.body.inert){restoreTheme?.();return;}document.body.inert=true;try{const fileName='روزنامچہ_'+data().date+'.pdf';const result=(options?.shareAnywhere&&window.electronAPI?.sharePDFAnywhere)?await window.electronAPI.sharePDFAnywhere(fileName,{landscape:false}):(options?.shareWhatsApp&&window.electronAPI?.sharePDFWhatsApp)?await window.electronAPI.sharePDFWhatsApp(fileName,{landscape:false,phone:options.phone,text:options.text}):pdf?await window.electronAPI.savePDF(fileName,{landscape:false}):await window.electronAPI.previewPDF({landscape:false});if(result?.status==='error')alert('روزنامچہ محفوظ یا پرنٹ نہیں ہو سکا۔ دوبارہ کوشش کریں۔');return result;}catch{alert('روزنامچہ محفوظ یا پرنٹ نہیں ہو سکا۔ دوبارہ کوشش کریں۔');}finally{document.body.inert=false;restoreTheme?.();document.querySelectorAll('.journal-delete').forEach(btn => btn.style.removeProperty('display'));}}
     function exportExcel(){
       if((!selected().length&&!data().cashCounts?.[data().date]?.trim())||!recalculate()){alert('ایکسپورٹ کے لیے درست انٹریاں منتخب کریں۔');return;}
       let bal=openingBalance().value,totD=0n,totC=0n;
@@ -461,10 +461,37 @@
     let calcJustEvaluated = false;
     const calcHistory = [];
     let lastActiveJournalRowId = null;
+    let lastFocusedJournalDetail = null;
 
     $('journal-rows')?.addEventListener('focusin', e => {
       const tr = e.target?.closest?.('tr[data-journal-id]');
       if (tr) lastActiveJournalRowId = tr.dataset.journalId;
+      if (e.target?.dataset?.journal === 'detail' && !e.target.readOnly) {
+        lastFocusedJournalDetail = e.target;
+      }
+    });
+
+    // Roznamcha Quick Tags (matches Khata quick tags)
+    document.querySelector('.journal-quick-tags')?.addEventListener('click', e => {
+      const btn = e.target?.closest?.('.journal-quick-tag');
+      if (!btn) return;
+      const tag = btn.dataset.jtag || '';
+      if (!tag) return;
+      let target = (lastFocusedJournalDetail && document.body.contains(lastFocusedJournalDetail) && !lastFocusedJournalDetail.readOnly)
+        ? lastFocusedJournalDetail
+        : null;
+      if (!target) {
+        const draft = ensureDraft();
+        if (!nodes.has(draft.id)) addNode(draft);
+        const draftNode = nodes.get(draft.id);
+        target = draftNode?._inputs?.detail || draftNode?.querySelector('textarea[data-journal="detail"]') || null;
+      }
+      if (!target || target.readOnly) return;
+      const cur = target.value.trim();
+      target.value = cur ? `${cur} (${tag})` : `${tag} — `;
+      target.focus();
+      target.scrollIntoView({ block: 'nearest' });
+      target.dispatchEvent(new Event('input', { bubbles: true }));
     });
 
     function safeEvalMath(rawExpr) {

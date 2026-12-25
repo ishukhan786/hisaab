@@ -563,6 +563,45 @@ ipcMain.handle('share-pdf-whatsapp', async (event, suggestedName, options = {}) 
   }
 });
 
+// Trusted renderer frame only: render PDF report, copy file to clipboard, and reveal in OS for sharing anywhere
+ipcMain.handle('share-pdf-anywhere', async (event, suggestedName, options = {}) => {
+  trustedFrame(event);
+  if (pdfBusy) return { status: 'busy' };
+  if (typeof suggestedName !== 'string') throw new Error('Invalid PDF name');
+  let name = suggestedName.replace(/\.pdf$/i, '').replace(/[<>:"/\\|?*\x00-\x1f]/g, '-').replace(/[. ]+$/g, '').trim().slice(0, 160);
+  if (!name) name = 'Hisaab-Report';
+  if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name)) name = 'Hisaab-' + name;
+  pdfBusy = true;
+  let temporary;
+  try {
+    const reportsDir = path.join(app.getPath('documents'), 'Hisaab-Reports');
+    await fs.mkdir(reportsDir, { recursive: true });
+    const target = path.join(reportsDir, name + '.pdf');
+    explicitlyAllowedPaths.add(path.resolve(target));
+    const pdf = await event.sender.printToPDF({
+      printBackground: true,
+      landscape: options?.landscape ?? true,
+      pageSize: options?.pageSize || 'A4',
+      preferCSSPageSize: true,
+      displayHeaderFooter: false
+    });
+    temporary = path.join(reportsDir, '.hisaab-share-pdf-' + randomUUID() + '.tmp');
+    await fs.writeFile(temporary, pdf, { flag: 'wx' });
+    await fs.rename(temporary, target);
+    temporary = null;
+
+    const fileCopied = await copyFileToClipboard(target);
+    shell.showItemInFolder(target);
+    return { status: 'shared', filePath: target, fileCopied };
+  } catch (error) {
+    console.error('share-pdf-anywhere failed:', error);
+    return { status: 'error', message: error.message };
+  } finally {
+    if (temporary) await fs.unlink(temporary).catch(() => {});
+    pdfBusy = false;
+  }
+});
+
 // Trusted renderer frame only
 ipcMain.handle('save-auto-backup', async (event, data, isSafety = false) => {
   trustedFrame(event);
