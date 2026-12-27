@@ -2434,16 +2434,24 @@
     function setPage(khataView, options = {}) {
       document.body.classList.toggle('khata-view', khataView);
       if (khataView) {
-        document.body.classList.remove('journal-view');
+        document.body.classList.remove('journal-view', 'dashboard-view');
       }
 
       const reg = $('register-page');
       const jrn = $('journal-page');
       const kht = $('khata-page');
+      const dsh = $('dashboard-page');
 
       if (reg) reg.hidden = khataView ? true : document.body.classList.contains('journal-view');
       if (jrn) jrn.hidden = khataView ? true : !document.body.classList.contains('journal-view');
       if (kht) kht.hidden = !khataView;
+      if (dsh && khataView) dsh.hidden = true;
+      const viewDash = $('view-dashboard');
+      if (viewDash && khataView) {
+        viewDash.classList.remove('active');
+        viewDash.setAttribute('aria-selected', 'false');
+        viewDash.setAttribute('aria-pressed', 'false');
+      }
 
       syncNavButtons(khataView);
 

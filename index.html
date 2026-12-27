@@ -6,22 +6,23 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https:; object-src 'none'; base-uri 'self';">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
-  <link rel="icon" type="image/svg+xml" href="assets/hisaab-logo.svg?v=1.5.18">
-  <link rel="alternate icon" href="assets/icon.ico?v=1.5.18">
-  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=1.5.18">
+  <link rel="icon" type="image/svg+xml" href="assets/hisaab-logo.svg?v=1.5.21">
+  <link rel="alternate icon" href="assets/icon.ico?v=1.5.21">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=1.5.21">
   <!-- FIX-28: Meta theme-color dynamically synchronizes with theme changes -->
   <meta id="meta-theme-color" name="theme-color" content="#105442">
   <!-- FIX-23: Dual-language title for screen-reader pronunciation -->
   <title>حساب — روزانہ کھاتہ و رجسٹر (Hisaab)</title>
   <!-- FIX-4: Anti-FOUC theme preload moved to external theme-init.js -->
   <!-- localStorage.getItem('hisaab-theme') verification guard preserved -->
-  <script src="theme-init.js?v=1.5.18"></script>
-  <link rel="stylesheet" href="style.css?v=1.5.18">
-  <link rel="stylesheet" href="ui.css?v=1.5.18">
-  <link rel="stylesheet" href="journal.css?v=1.5.18">
-  <link rel="stylesheet" href="khata.css?v=1.5.18">
-  <link rel="stylesheet" href="receipt-export.css?v=1.5.18">
-  <link rel="stylesheet" href="mobile.css?v=1.5.18">
+  <script src="theme-init.js?v=1.5.21"></script>
+  <link rel="stylesheet" href="style.css?v=1.5.21">
+  <link rel="stylesheet" href="ui.css?v=1.5.21">
+  <link rel="stylesheet" href="journal.css?v=1.5.21">
+  <link rel="stylesheet" href="khata.css?v=1.5.21">
+  <link rel="stylesheet" href="dashboard.css?v=1.5.21">
+  <link rel="stylesheet" href="receipt-export.css?v=1.5.21">
+  <link rel="stylesheet" href="mobile.css?v=1.5.21">
 </head>
 <body class="app-shell auth-startup-pending">
   <!-- Admin View-As Tenant Banner (Web App Super Admin Only) -->
@@ -32,7 +33,7 @@
   <!-- Mobile-Only App Bar (hidden on Desktop > 768px & Print) -->
   <header id="mobile-topbar" class="mobile-topbar no-print" aria-label="موبائل ہیڈر">
     <div class="m-top-brand">
-      <img class="m-top-logo" src="assets/hisaab-logo.svg?v=1.5.18" width="32" height="32" alt="">
+      <img class="m-top-logo" src="assets/hisaab-logo.svg?v=1.5.21" width="32" height="32" alt="">
       <div class="m-top-brand-text">
         <strong lang="en">Hisaab</strong>
         <span id="m-save-dot" class="m-save-dot" title="محفوظ ہے" aria-hidden="true"></span>
@@ -64,11 +65,11 @@
   <header class="top-nav no-print">
     <div class="top-nav-start">
       <div class="brand-mini">
-        <img class="hisaab-logo" src="assets/hisaab-logo.svg?v=1.5.18" width="44" height="44" alt="">
+        <img class="hisaab-logo" src="assets/hisaab-logo.svg?v=1.5.21" width="44" height="44" alt="">
         <div class="brand-titles">
           <!-- FIX-23: lang="en" on brand name -->
           <strong class="brand-title" lang="en">Hisaab</strong>
-          <span class="app-version-badge" title="سافٹ ویئر ورژن">v1.5.18</span>
+          <span class="app-version-badge" title="سافٹ ویئر ورژن">v1.5.21</span>
         </div>
       </div>
       <div class="top-date-wrap">
@@ -100,6 +101,7 @@
     <div class="top-nav-end">
       <!-- FIX-11: Proper role=tablist and role=tab semantics with preserved aria-pressed for journal.js -->
       <nav class="workspace-nav no-print" role="tablist" aria-label="صفحات">
+        <button id="view-dashboard" type="button" role="tab" aria-selected="false" aria-controls="dashboard-page" aria-pressed="false">📊 ڈیش بورڈ</button>
         <button id="view-register" type="button" role="tab" class="active" aria-selected="true" aria-controls="register-page" aria-pressed="true">اندراج رجسٹر</button>
         <button id="view-journal" type="button" role="tab" aria-selected="false" aria-controls="journal-page" aria-pressed="false">روزنامچہ</button>
         <button id="view-khata" type="button" role="tab" aria-selected="false" aria-controls="khata-page" aria-pressed="false">کسٹمرز کھاتے</button>
@@ -181,6 +183,112 @@
       <p id="filter-message" class="range-msg" role="status">پرنٹ اور مجموعہ صرف فلٹر سے ملنے والی انٹریوں کا ہے۔</p>
     </div>
   </div>
+
+  <!-- Executive Dashboard Workspace Page -->
+  <main id="dashboard-page" role="tabpanel" aria-labelledby="view-dashboard" hidden>
+    <div class="dash-shell">
+      <header class="dash-hero">
+        <div class="dash-hero-text">
+          <h1 class="dash-hero-title">📊 حساب ڈیش بورڈ</h1>
+          <p class="dash-hero-sub">
+            <span id="dash-today-date">آج</span>
+            <span id="dash-health-pill" class="dash-health-pill">✓ محفوظ ہے</span>
+          </p>
+        </div>
+        <div class="dash-hero-controls">
+          <div class="dash-range-tabs" role="group" aria-label="دورانیہ منتخب کریں">
+            <button type="button" class="dash-range-btn active" data-range="today">آج</button>
+            <button type="button" class="dash-range-btn" data-range="7d">7 دن</button>
+            <button type="button" class="dash-range-btn" data-range="month">اس مہینے</button>
+            <button type="button" class="dash-range-btn" data-range="all">تمام</button>
+          </div>
+        </div>
+      </header>
+
+      <div class="dash-quick-bar no-print">
+        <button id="dash-act-new-reg" type="button" class="dash-quick-btn is-primary">＋ نیا رجسٹر اندراج</button>
+        <button id="dash-act-journal" type="button" class="dash-quick-btn">📒 روزنامچہ کھولیں</button>
+        <button id="dash-act-khata" type="button" class="dash-quick-btn">👥 کسٹمرز کھاتے</button>
+        <button id="dash-act-summary" type="button" class="dash-quick-btn">📋 خلاصہ و کمیشن</button>
+      </div>
+
+      <section class="dash-kpi-grid" aria-label="اہم اعداد و شمار">
+        <article id="dash-kpi-card-aed" class="dash-kpi-card is-teal" title="رجسٹر کھولنے کے لیے کلک کریں">
+          <div class="dash-kpi-top"><span class="dash-kpi-label">کل درہم (AED)</span><span class="dash-kpi-ico">💱</span></div>
+          <div id="dash-kpi-aed" class="dash-kpi-val">0 AED</div>
+          <div class="dash-kpi-meta"><span id="dash-kpi-orders" class="dash-badge is-info">0 آرڈرز</span><span id="dash-kpi-net-aed">موجودہ: 0</span></div>
+        </article>
+        <article id="dash-kpi-card-pkr" class="dash-kpi-card is-emerald" title="خلاصہ کھولنے کے لیے کلک کریں">
+          <div class="dash-kpi-top"><span class="dash-kpi-label">کل روپیہ / افغانی</span><span class="dash-kpi-ico">💵</span></div>
+          <div id="dash-kpi-pkr" class="dash-kpi-val">0 PKR</div>
+          <div class="dash-kpi-meta"><span id="dash-kpi-comm" class="dash-badge">کمیشن: 0 درہم</span><span id="dash-kpi-afn">بقایا: 0</span></div>
+        </article>
+        <article id="dash-kpi-card-cash" class="dash-kpi-card is-amber" title="روزنامچہ کھولنے کے لیے کلک کریں">
+          <div class="dash-kpi-top"><span class="dash-kpi-label">روزنامچہ کیش (آج)</span><span class="dash-kpi-ico">🏦</span></div>
+          <div id="dash-kpi-cash" class="dash-kpi-val">0</div>
+          <div class="dash-kpi-meta"><span id="dash-kpi-cash-status" class="dash-badge is-warn">نقدی درج کریں</span><span id="dash-kpi-cash-rows">آج 0 انٹریاں</span></div>
+        </article>
+        <article id="dash-kpi-card-khata" class="dash-kpi-card is-rose" title="کھاتے کھولنے کے لیے کلک کریں">
+          <div class="dash-kpi-top"><span class="dash-kpi-label">کسٹمرز کھاتہ نیٹ</span><span class="dash-kpi-ico">📒</span></div>
+          <div id="dash-kpi-khata" class="dash-kpi-val">0</div>
+          <div class="dash-kpi-meta"><span id="dash-kpi-overdue" class="dash-badge">سب کلئیر ✓</span><span id="dash-kpi-khata-cnt">0 کھاتے</span></div>
+        </article>
+      </section>
+
+      <div class="dash-main-grid">
+        <div class="dash-col">
+          <section class="dash-panel" aria-label="درہم کا رجحان">
+            <div class="dash-panel-head">
+              <h2 class="dash-panel-title">📈 روزانہ درہم (AED) کاروباری گراف</h2>
+              <span class="dash-panel-sub">آف لائن لائیو تجزیہ</span>
+            </div>
+            <div id="dash-chart-wrap" class="dash-chart-wrap"></div>
+          </section>
+
+          <section class="dash-panel" aria-label="پارٹی وار کارکردگی">
+            <div class="dash-panel-head">
+              <h2 class="dash-panel-title">🏢 ٹاپ پارٹیاں (کلک کر کے کھولیں)</h2>
+              <span class="dash-panel-sub">منتخب دورانیے کے مطابق</span>
+            </div>
+            <div id="dash-party-list" class="dash-party-list"></div>
+          </section>
+        </div>
+
+        <div class="dash-col">
+          <section class="dash-panel" aria-label="کھاتہ وصولی و ادائیگی">
+            <div class="dash-panel-head">
+              <h2 class="dash-panel-title">⚖️ کھاتہ صحت اور 30+ دن بقایا</h2>
+              <span class="dash-panel-sub">فوری WhatsApp یاددہانی</span>
+            </div>
+            <div class="dash-split-bar"><div id="dash-split-rec" class="dash-split-rec" style="width:50%"></div><div id="dash-split-pay" class="dash-split-pay" style="width:50%"></div></div>
+            <div class="dash-split-legend"><span id="dash-rec-val" class="is-rec">وصولی: 0</span><span id="dash-pay-val" class="is-pay">ادائیگی: 0</span></div>
+            <div id="dash-overdue-list" class="dash-overdue-list"></div>
+          </section>
+
+          <section class="dash-panel" aria-label="آج کا روزنامچہ خلاصہ">
+            <div class="dash-panel-head">
+              <h2 class="dash-panel-title">💰 آج کا روزنامچہ کیش خلاصہ</h2>
+              <span class="dash-panel-sub">لائیو بیلنس</span>
+            </div>
+            <div class="dash-cash-grid">
+              <div class="dash-cash-box"><span>سابقہ کیش</span><strong id="dash-cash-open">0</strong></div>
+              <div class="dash-cash-box"><span>آج کا جمع</span><strong id="dash-cash-in">0</strong></div>
+              <div class="dash-cash-box"><span>آج کا بنام</span><strong id="dash-cash-out">0</strong></div>
+              <div class="dash-cash-box"><span>حسابی بیلنس</span><strong id="dash-cash-exp">0</strong></div>
+            </div>
+          </section>
+
+          <section class="dash-panel" aria-label="حالیہ اندراجات">
+            <div class="dash-panel-head">
+              <h2 class="dash-panel-title">🕒 حالیہ رجسٹر اندراجات</h2>
+              <span class="dash-panel-sub">آخری 5</span>
+            </div>
+            <div id="dash-recent-list" class="dash-recent-list"></div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
 
   <!-- FIX-22: register-page main landmark; only one main visible at a time -->
   <main id="register-page" role="tabpanel" aria-labelledby="view-register">
@@ -425,10 +533,15 @@
       <div class="journal-quick-tags-bar no-print" role="region" aria-label="روزنامچہ فوری ٹیگز">
         <div class="journal-quick-tags" role="group" aria-label="فوری تفصیل ٹیگز">
           <span class="journal-quick-tags-lbl">فوری ٹیگ:</span>
-          <button type="button" class="journal-quick-tag" data-jtag="نقد">نقد</button>
-          <button type="button" class="journal-quick-tag" data-jtag="بینک">بینک</button>
-          <button type="button" class="journal-quick-tag" data-jtag="چیک">چیک</button>
           <button type="button" class="journal-quick-tag" data-jtag="حوالہ">حوالہ</button>
+          <button type="button" class="journal-quick-tag" data-jtag="بنام نقد">بنام نقد</button>
+          <button type="button" class="journal-quick-tag" data-jtag="جمع نقد">جمع نقد</button>
+          <button type="button" class="journal-quick-tag" data-jtag="حوالا کینسل">حوالا کینسل</button>
+          <button type="button" class="journal-quick-tag" data-jtag="خرچہ">خرچہ</button>
+          <button type="button" class="journal-quick-tag" data-jtag="شاہ عالم فکس">شاہ عالم فکس</button>
+          <button type="button" class="journal-quick-tag" data-jtag="ھنگو فکس">ھنگو فکس</button>
+          <button type="button" class="journal-quick-tag" data-jtag="خیبر فکس">خیبر فکس</button>
+          <button type="button" class="journal-quick-tag" data-jtag="بیرونی فکس">بیرونی فکس</button>
         </div>
       </div>
       <div class="journal-table-wrap">
@@ -1696,14 +1809,14 @@
       <footer class="thermal-slip-footer">
         <div class="thermal-thanks">آپ کے کاروبار کا شکریہ!</div>
         <div class="thermal-note">کمپیوٹرائزڈ رسید — دستخط کی ضرورت نہیں</div>
-        <div class="thermal-tag">Powered by Hisaab POS v1.5.18</div>
+        <div class="thermal-tag">Powered by Hisaab POS v1.5.21</div>
       </footer>
     </article>
   </dialog>
 
   <dialog id="account-settings-dialog" class="auth-dialog no-print" dir="ltr">
     <div class="dialog-head">
-      <h2>👤 Account &amp; Password Settings <span class="dialog-version-pill">v1.5.18</span></h2>
+      <h2>👤 Account &amp; Password Settings <span class="dialog-version-pill">v1.5.21</span></h2>
       <button id="btn-close-account-settings" type="button" aria-label="Close">✕</button>
     </div>
     <form id="account-settings-form" class="auth-form" novalidate>
@@ -1861,7 +1974,7 @@
       <aside class="auth-brand-panel" aria-label="Hisaab Brand Overview">
         <div class="auth-brand-top">
           <div class="auth-brand-logo-frame">
-            <img src="assets/hisaab-logo.svg?v=1.5.18" alt="Hisaab Logo" class="auth-brand-logo-img" width="84" height="84">
+            <img src="assets/hisaab-logo.svg?v=1.5.21" alt="Hisaab Logo" class="auth-brand-logo-img" width="84" height="84">
           </div>
           <div class="auth-brand-kicker">EXECUTIVE ACCOUNTING SUITE</div>
           <h2 class="auth-brand-heading">
@@ -1908,7 +2021,7 @@
         <div class="auth-brand-footer">
           <span class="auth-status-dot" aria-hidden="true"></span>
           <span>Offline-First Secure Desktop &amp; Web Engine</span>
-          <span class="auth-brand-ver">v1.5.18</span>
+          <span class="auth-brand-ver">v1.5.21</span>
         </div>
       </aside>
 
@@ -1916,7 +2029,7 @@
       <div class="auth-card-container">
         <!-- Mobile / Compact Brand Crest Badge -->
         <div class="auth-floating-badge" aria-hidden="true">
-          <img src="assets/hisaab-logo.svg?v=1.5.18" alt="" width="44" height="44" class="auth-badge-logo-img">
+          <img src="assets/hisaab-logo.svg?v=1.5.21" alt="" width="44" height="44" class="auth-badge-logo-img">
         </div>
 
       <!-- 1. Setup Card (First-time user) -->
@@ -1928,7 +2041,7 @@
           <div class="text-center mb-6">
             <div class="auth-portal-badge">
               <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-              <span>First-Time Setup <span class="auth-version-pill">v1.5.18</span></span>
+              <span>First-Time Setup <span class="auth-version-pill">v1.5.21</span></span>
             </div>
             <h1 class="auth-display-title">
               Admin Setup
@@ -2017,7 +2130,7 @@
           <div class="text-center mb-6">
             <div class="auth-portal-badge">
               <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-              <span>Secure Portal <span class="auth-version-pill">v1.5.18</span></span>
+              <span>Secure Portal <span class="auth-version-pill">v1.5.21</span></span>
             </div>
             <h1 class="auth-display-title">
               Welcome Back
@@ -2189,18 +2302,19 @@
   <input id="file" type="file" accept="application/json,.json" hidden aria-label="بیک اَپ فائل منتخب کریں">
 
   <!-- FIX-3: Universal dialog backdrop-click fallback polyfill -->
-  <script src="dialog-fallback.js?v=1.5.18"></script>
-  <script src="excel-export.js?v=1.5.18"></script>
-  <script src="journal.js?v=1.5.18"></script>
-  <script src="khata.js?v=1.5.18"></script>
+  <script src="dialog-fallback.js?v=1.5.21"></script>
+  <script src="excel-export.js?v=1.5.21"></script>
+  <script src="journal.js?v=1.5.21"></script>
+  <script src="khata.js?v=1.5.21"></script>
+  <script src="dashboard.js?v=1.5.21"></script>
   <!-- FIX-6 & FIX-27: html2canvas with SRI integrity verification and deferred non-blocking load -->
   <script src="assets/html2canvas.min.js?v=1.4.1" integrity="sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H" defer></script>
-  <script src="thermal-print.js?v=1.5.18"></script>
-  <script src="receipt-png.js?v=1.5.18"></script>
-  <script src="external-backup-ui.js?v=1.5.18"></script>
-  <script src="auth.js?v=1.5.18"></script>
-  <script src="urdu-amount.js?v=1.5.18"></script>
-  <script src="app.js?v=1.5.18"></script>
+  <script src="thermal-print.js?v=1.5.21"></script>
+  <script src="receipt-png.js?v=1.5.21"></script>
+  <script src="external-backup-ui.js?v=1.5.21"></script>
+  <script src="auth.js?v=1.5.21"></script>
+  <script src="urdu-amount.js?v=1.5.21"></script>
+  <script src="app.js?v=1.5.21"></script>
   <!-- Mobile Floating Action Button (FAB) -->
   <button id="mobile-fab" type="button" class="mobile-fab no-print" aria-label="نیا اندراج شامل کریں" title="نیا اندراج">
     <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
@@ -2266,6 +2380,7 @@
     </div>
     <div id="m-sheet-more-pane" class="m-sheet-body" hidden>
       <div class="m-sheet-actions-grid">
+        <button id="m-more-dashboard" type="button" class="m-action-tile"><span>📊</span><strong>ڈیش بورڈ</strong></button>
         <button id="m-more-print" type="button" class="m-action-tile"><span>🖨</span><strong>پرنٹ / PDF</strong></button>
         <button id="m-more-excel" type="button" class="m-action-tile"><span>📊</span><strong>Excel ایکسپورٹ</strong></button>
         <button id="m-more-parties" type="button" class="m-action-tile"><span>🏢</span><strong>پارٹیاں سنبھالیں</strong></button>
@@ -2339,8 +2454,8 @@
     </form>
   </dialog>
 
-  <script src="ui.js?v=1.5.18"></script>
-  <script src="mobile.js?v=1.5.18"></script>
+  <script src="ui.js?v=1.5.21"></script>
+  <script src="mobile.js?v=1.5.21"></script>
 
   <!-- Modern Floating Toast Notification Container (WCAG compliant polite announcer) -->
   <div id="hisaab-toast-container" class="hisaab-toast-container no-print" aria-live="polite"></div>

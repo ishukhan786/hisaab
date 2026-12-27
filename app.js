@@ -2185,6 +2185,21 @@
         });
         updateBalTypeVis();
       }
+      if (field === 'receiver') {
+        input.addEventListener('keydown', e => {
+          if (e.key !== ' ' || e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
+          const pos = input.selectionStart;
+          if (pos === null || pos !== input.selectionEnd || pos < 2) return;
+          const v = input.value;
+          if (v[pos - 1] === ' ' && !/[\s\-]/.test(v[pos - 2])) {
+            e.preventDefault();
+            input.value = v.slice(0, pos - 1) + ' - ' + v.slice(pos);
+            const nextPos = pos + 2;
+            input.setSelectionRange(nextPos, nextPos);
+            accept();
+          }
+        });
+      }
       if (field === 'place') {
         input.addEventListener('keydown', e => {
           if (placeSuggestMenu.hidden || activePlaceInput !== input || !placeSuggestItems.length) return;
@@ -4558,6 +4573,18 @@
   journalController = window.HisaabJournal.mount({ getState: () => state, save, today, exportSheet: (rows, name) => download(window.HisaabExcel.create(rows), name), markDirty: markJournalDirty, markDeleted: markJournalDeleted });
   if (window.HisaabKhata) {
     khataController = window.HisaabKhata.mount({ getState: () => state, save, today, exportSheet: (rows, name) => download(window.HisaabExcel.create(rows), name), download, markAccountDirty: markKhataAccountDirty, markAccountDeleted: markKhataAccountDeleted, markEntryDirty: markKhataEntryDirty, markEntryDeleted: markKhataEntryDeleted });
+  }
+  if (window.HisaabDashboard) {
+    window.HisaabDashboardController = window.HisaabDashboard.mount({
+      getState: () => state,
+      today,
+      openPartyTab: (bVal) => { $('view-register')?.click(); selectPartyTab(bVal); },
+      openKhataLedger: (id) => { if (khataController?.setPage) khataController.setPage(true, { screen: 'ledger', id }); else $('view-khata')?.click(); },
+      openRegister: () => $('view-register')?.click(),
+      openJournal: () => $('view-journal')?.click(),
+      openKhata: () => $('view-khata')?.click(),
+      openSummary: () => $('summary-open')?.click()
+    });
   }
   /* FIX-39: Avoid save() before initMongoWebState in web mode */
   if (!isWebMode) {

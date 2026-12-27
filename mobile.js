@@ -77,7 +77,8 @@
   function syncBottomNavActive() {
     const isJournal = document.body.classList.contains('journal-view');
     const isKhata = document.body.classList.contains('khata-view');
-    const activeKey = isJournal ? 'journal' : isKhata ? 'khata' : 'register';
+    const isDash = document.body.classList.contains('dashboard-view');
+    const activeKey = isDash ? 'more' : isJournal ? 'journal' : isKhata ? 'khata' : 'register';
     document.querySelectorAll('#mobile-bottom-nav .m-nav-item').forEach(btn => {
       const isAct = btn.dataset.mNav === activeKey;
       btn.classList.toggle('active', isAct);
@@ -86,11 +87,11 @@
     });
 
     const stickySum = $('mobile-sticky-summary');
-    if (stickySum) stickySum.hidden = isJournal || isKhata;
+    if (stickySum) stickySum.hidden = isJournal || isKhata || isDash;
 
     const searchBtn = $('m-search-toggle');
-    if (searchBtn) searchBtn.hidden = isJournal || isKhata;
-    if ((isJournal || isKhata) && $('mobile-search-bar')) {
+    if (searchBtn) searchBtn.hidden = isJournal || isKhata || isDash;
+    if ((isJournal || isKhata || isDash) && $('mobile-search-bar')) {
       $('mobile-search-bar').hidden = true;
       searchBtn?.setAttribute('aria-expanded', 'false');
     }
@@ -700,6 +701,7 @@
     $('m-act-parties')?.addEventListener('click', () => triggerAndClose('manage-branches'));
 
     // More Sheet Controls
+    $('m-more-dashboard')?.addEventListener('click', () => triggerAndClose('view-dashboard'));
     $('m-more-print')?.addEventListener('click', triggerActivePrint);
     $('m-more-excel')?.addEventListener('click', () => triggerAndClose('export-open'));
     $('m-more-parties')?.addEventListener('click', () => triggerAndClose('manage-branches'));
@@ -711,6 +713,19 @@
     $('m-more-lock')?.addEventListener('click', () => triggerAndClose('lock-app-now-btn'));
 
     // Entry Modal Controls
+    $('m-in-receiver')?.addEventListener('keydown', e => {
+      if (e.key !== ' ' || e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
+      const inp = e.target;
+      const pos = inp.selectionStart;
+      if (pos === null || pos !== inp.selectionEnd || pos < 2) return;
+      const v = inp.value;
+      if (v[pos - 1] === ' ' && !/[\s\-]/.test(v[pos - 2])) {
+        e.preventDefault();
+        inp.value = v.slice(0, pos - 1) + ' - ' + v.slice(pos);
+        const nextPos = pos + 2;
+        inp.setSelectionRange(nextPos, nextPos);
+      }
+    });
     $('m-entry-back')?.addEventListener('click', () => {
       editingRowId = null;
       $('mobile-entry-dialog')?.close();

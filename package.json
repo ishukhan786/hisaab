@@ -1,7 +1,7 @@
 {
   "name": "hisaabApp",
   "productName": "حساب",
-  "version": "1.5.18",
+  "version": "1.5.21",
   "description": "حساب — آف لائن روزانہ کھاتہ، اندراج رجسٹر اور پرنٹ سسٹم",
   "main": "main.js",
   "scripts": {
@@ -89,6 +89,8 @@
       "journal.css",
       "khata.js",
       "khata.css",
+      "dashboard.js",
+      "dashboard.css",
       "receipt-png.js",
       "thermal-print.js",
       "receipt-export.css",
