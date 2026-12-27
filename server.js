@@ -328,30 +328,32 @@ function appendLoginHistory(user, status, req) {
 function hashPassword(password, salt) {
   return crypto.pbkdf2Sync(String(password).trim(), String(salt), 120000, 32, 'sha256').toString('hex');
 }
-function signSession(user, viewAs = null) {
+const SESSION_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours per-user expiring token
+
+function signSession(user, viewAs = null, ttlMs = SESSION_TTL_MS) {
   const tv = Number(user.tokenVersion || 1);
   const role = user.role || (user.key === 'owner' ? 'admin' : 'user');
   const stateKey = getUserStateKey(user);
   const safeViewAs = (role === 'admin' && viewAs && viewAs.stateKey)
     ? { userId: String(viewAs.userId || ''), stateKey: String(viewAs.stateKey), username: String(viewAs.username || ''), displayName: String(viewAs.displayName || viewAs.username || '') }
     : null;
+  const exp = Date.now() + ttlMs;
   const payload = Buffer.from(JSON.stringify({
     sub: String(user._id),
     username: user.username,
     displayName: user.displayName || user.username,
     role,
+    isAdmin: role === 'admin',
     stateKey,
     viewAs: safeViewAs,
     tv,
-    exp: Date.now() + 8 * 60 * 60 * 1000
+    exp
   })).toString('base64url');
   const sig = crypto.createHmac('sha256', AUTH_SECRET).update(payload).digest('base64url');
   return `${payload}.${sig}`;
 }
-function readSession(req) {
-  const raw = String(req.headers.cookie || '').split(';').map(v => v.trim()).find(v => v.startsWith('hisaab_session='));
-  if (!raw) return null;
-  const token = raw.slice('hisaab_session='.length);
+function verifySignedToken(token) {
+  if (!token || typeof token !== 'string') return null;
   const [payload, signature] = token.split('.');
   if (!payload || !signature) return null;
   const expected = crypto.createHmac('sha256', AUTH_SECRET).update(payload).digest('base64url');
@@ -360,6 +362,20 @@ function readSession(req) {
     const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
     return data.exp > Date.now() ? data : null;
   } catch (_) { return null; }
+}
+function readBearerToken(req) {
+  const authHeader = String(req.headers.authorization || '').trim();
+  if (!/^Bearer\s+/i.test(authHeader)) return null;
+  const token = authHeader.replace(/^Bearer\s+/i, '').trim();
+  return verifySignedToken(token);
+}
+function readSession(req) {
+  const bearer = readBearerToken(req);
+  if (bearer) return bearer;
+  const raw = String(req.headers.cookie || '').split(';').map(v => v.trim()).find(v => v.startsWith('hisaab_session='));
+  if (!raw) return null;
+  const token = raw.slice('hisaab_session='.length);
+  return verifySignedToken(token);
 }
 let inMemoryOwner = null;
 
@@ -452,7 +468,8 @@ async function findUserBySession(session) {
   return ensureOwnerUser();
 }
 function authCookie(res, token) {
-  res.setHeader('Set-Cookie', `hisaab_session=${token}; HttpOnly; Path=/; SameSite=Lax; Max-Age=28800${process.env.VERCEL ? '; Secure' : ''}`);
+  const maxAgeSec = Math.floor(SESSION_TTL_MS / 1000);
+  res.setHeader('Set-Cookie', `hisaab_session=${token}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${maxAgeSec}${process.env.VERCEL ? '; Secure' : ''}`);
 }
 function clearAuthCookie(res) {
   res.setHeader('Set-Cookie', `hisaab_session=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0${process.env.VERCEL ? '; Secure' : ''}`);
@@ -477,61 +494,24 @@ async function verifyActiveSession(req) {
         username: user.username,
         displayName: user.displayName || user.username,
         role,
+        isAdmin: role === 'admin',
         viewAs: activeViewAs,
         stateKey: activeViewAs ? activeViewAs.stateKey : getUserStateKey(user)
       };
     } else if (inMemoryOwner) {
+      if (String(session.sub) !== String(inMemoryOwner._id)) return null;
       if (inMemoryOwner.active === false || Number(inMemoryOwner.tokenVersion || 1) !== Number(session.tv || 1)) return null;
-      return { ...session, role: 'admin', stateKey: 'primary', displayName: inMemoryOwner.displayName || inMemoryOwner.username };
+      const role = inMemoryOwner.role || 'admin';
+      return { ...session, role, isAdmin: role === 'admin', stateKey: 'primary', displayName: inMemoryOwner.displayName || inMemoryOwner.username };
     }
   } catch (_) {
     return null;
   }
-  return { ...session, role: session.role || 'user', stateKey: session.stateKey || 'primary' };
+  const fallbackRole = session.role || 'user';
+  return { ...session, role: fallbackRole, isAdmin: fallbackRole === 'admin', stateKey: session.stateKey || 'primary' };
 }
-// Mobile app background sync: trusted device token (x-hisaab-sync-token + x-hisaab-username)
-const SYNC_TOKEN = String(process.env.HISAAB_SYNC_TOKEN || '').trim();
-function hasValidSyncToken(req) {
-  if (SYNC_TOKEN.length < 24) return false;
-  const provided = String(req.headers['x-hisaab-sync-token'] || '').trim();
-  if (provided.length !== SYNC_TOKEN.length) return false;
-  return crypto.timingSafeEqual(Buffer.from(provided), Buffer.from(SYNC_TOKEN));
-}
+// Every protected API route requires a valid per-user expiring Bearer token or HttpOnly session cookie.
 async function requireAuth(req, res, next) {
-  if (hasValidSyncToken(req)) {
-    const reqUser = String(req.headers['x-hisaab-username'] || '').trim();
-    let stateKey = 'primary';
-    let role = 'admin';
-    let username = reqUser || OWNER_USERNAME;
-    let sub = 'mobile-sync';
-    if (reqUser) {
-      try {
-        if (mongoose.connection.readyState !== 1 && (process.env.MONGODB_URI || MONGODB_URI)) {
-          await connectDb();
-        }
-        const found = await findUserByUsername(reqUser);
-        if (found) {
-          if (found.active === false) {
-            return res.status(403).json({ status: 'suspended', message: 'This account has been suspended by the administrator.' });
-          }
-          stateKey = getUserStateKey(found);
-          role = found.role || (found.key === 'owner' ? 'admin' : 'user');
-          username = found.username;
-          sub = String(found._id);
-        } else if (reqUser.toLowerCase() !== OWNER_USERNAME.toLowerCase()) {
-          stateKey = `user:${reqUser.toLowerCase()}`;
-          role = 'user';
-        }
-      } catch (_) {
-        if (reqUser.toLowerCase() !== OWNER_USERNAME.toLowerCase()) {
-          stateKey = `user:${reqUser.toLowerCase()}`;
-          role = 'user';
-        }
-      }
-    }
-    req.auth = { sub, username, role, stateKey, ownerKey: stateKey };
-    return next();
-  }
   const session = await verifyActiveSession(req);
   if (!session) {
     clearAuthCookie(res);
@@ -541,7 +521,7 @@ async function requireAuth(req, res, next) {
   next();
 }
 function requireAdmin(req, res, next) {
-  if (!req.auth || req.auth.role !== 'admin') {
+  if (!req.auth || req.auth.role !== 'admin' || req.auth.isAdmin !== true) {
     return res.status(403).json({ status: 'forbidden', message: 'Admin access required' });
   }
   next();
@@ -607,12 +587,19 @@ app.post('/api/auth/login', async (req, res) => {
     user.loginLockUntil = null;
     appendLoginHistory(user, 'success', req);
     if (typeof user.save === 'function') await user.save();
-    authCookie(res, signSession(user));
+    const role = user.role || (user.key === 'owner' ? 'admin' : 'user');
+    const token = signSession(user);
+    const expiresAt = Date.now() + SESSION_TTL_MS;
+    authCookie(res, token);
     res.json({
       status: 'ok',
       username: user.username,
       displayName: user.displayName || user.username,
-      role: user.role || (user.key === 'owner' ? 'admin' : 'user'),
+      role,
+      isAdmin: role === 'admin',
+      token,
+      expiresAt,
+      expiresIn: Math.floor(SESSION_TTL_MS / 1000),
       ownerKey: getUserStateKey(user)
     });
   } catch (error) { res.status(500).json({ status: 'error', message: 'Authentication service unavailable' }); }
@@ -672,8 +659,19 @@ app.post('/api/auth/change-password', requireAuth, async (req, res) => {
     if (typeof user.save === 'function') {
       await user.save();
     }
-    authCookie(res, signSession(user));
-    res.json({ status: 'ok', username: user.username, role: user.role || (user.key === 'owner' ? 'admin' : 'user') });
+    const role = user.role || (user.key === 'owner' ? 'admin' : 'user');
+    const token = signSession(user);
+    const expiresAt = Date.now() + SESSION_TTL_MS;
+    authCookie(res, token);
+    res.json({
+      status: 'ok',
+      username: user.username,
+      role,
+      isAdmin: role === 'admin',
+      token,
+      expiresAt,
+      expiresIn: Math.floor(SESSION_TTL_MS / 1000)
+    });
   } catch (error) { res.status(500).json({ status: 'error', message: 'Account settings could not be updated.' }); }
 });
 app.post('/api/auth/recover', async (req, res) => {
@@ -742,8 +740,19 @@ app.post('/api/auth/recover', async (req, res) => {
     if (typeof user.save === 'function') {
       await user.save();
     }
-    authCookie(res, signSession(user));
-    res.json({ status: 'ok', username: user.username, role: user.role || (user.key === 'owner' ? 'admin' : 'user') });
+    const role = user.role || (user.key === 'owner' ? 'admin' : 'user');
+    const token = signSession(user);
+    const expiresAt = Date.now() + SESSION_TTL_MS;
+    authCookie(res, token);
+    res.json({
+      status: 'ok',
+      username: user.username,
+      role,
+      isAdmin: role === 'admin',
+      token,
+      expiresAt,
+      expiresIn: Math.floor(SESSION_TTL_MS / 1000)
+    });
   } catch (error) {
     res.status(500).json({ status: 'error', message: 'Password recovery service unavailable.' });
   }
@@ -761,6 +770,7 @@ app.get('/api/auth/status', async (req, res) => {
     username: session?.username || null,
     displayName: session?.displayName || null,
     role: session?.role || null,
+    isAdmin: session?.role === 'admin',
     viewAs: session?.viewAs || null
   });
 });
@@ -1273,4 +1283,5 @@ if (!process.env.VERCEL && require.main === module) {
     });
 }
 
+app._testAuth = { signSession, verifySignedToken, readBearerToken };
 module.exports = app;
