@@ -21,26 +21,91 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const MONGODB_URI = process.env.MONGODB_URI;
 const IS_PRODUCTION = process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
-const ENV_AUTH_SECRET = String(process.env.HISAAB_AUTH_SECRET || '').trim();
 const INSECURE_AUTH_SECRETS = new Set(['', 'change-this-hisaab-auth-secret', 'change-this-to-a-long-random-secret']);
-// Fail fast: a shared/placeholder session secret would let anyone forge login cookies.
-if (IS_PRODUCTION && (INSECURE_AUTH_SECRETS.has(ENV_AUTH_SECRET) || ENV_AUTH_SECRET.length < 16)) {
-  console.error('FATAL: Set HISAAB_AUTH_SECRET to a strong random value (at least 16 characters) before running in production.');
+
+function validateProductionEnv(env = process.env) {
+  const isProd = env.NODE_ENV === 'production' || Boolean(env.VERCEL);
+  if (!isProd) return { ok: true, errors: [] };
+  const errors = [];
+  const authSecret = String(env.HISAAB_AUTH_SECRET || '').trim();
+  if (INSECURE_AUTH_SECRETS.has(authSecret) || authSecret.length < 16) {
+    errors.push('HISAAB_AUTH_SECRET must be set to a strong random value (at least 16 characters) in production.');
+  }
+  const ownerPass = String(env.HISAAB_PASSWORD || '').trim();
+  if (!ownerPass || ownerPass === 'admin') {
+    errors.push('HISAAB_PASSWORD must be explicitly set and must not be the default "admin" in production.');
+  }
+  const recoveryPin = String(env.HISAAB_RECOVERY_PIN || '').trim();
+  if (!recoveryPin || recoveryPin === '1234') {
+    errors.push('HISAAB_RECOVERY_PIN must be explicitly set and must not be the default "1234" in production.');
+  }
+  return { ok: errors.length === 0, errors };
+}
+
+const prodEnvCheck = validateProductionEnv(process.env);
+if (!prodEnvCheck.ok) {
+  prodEnvCheck.errors.forEach(msg => console.error('FATAL:', msg));
   process.exit(1);
 }
+const ENV_AUTH_SECRET = String(process.env.HISAAB_AUTH_SECRET || '').trim();
 const AUTH_SECRET = ENV_AUTH_SECRET || 'change-this-hisaab-auth-secret';
 const OWNER_USERNAME = String(process.env.HISAAB_USERNAME || 'admin').trim();
 const OWNER_PASSWORD = String(process.env.HISAAB_PASSWORD || 'admin');
 const OWNER_RECOVERY_PIN = String(process.env.HISAAB_RECOVERY_PIN || '1234').trim();
-if (IS_PRODUCTION && OWNER_PASSWORD === 'admin') {
-  console.warn('WARNING: HISAAB_PASSWORD is still the default "admin" in production. Change it immediately.');
-}
 
 // Middleware
 // CORS: same-origin requests are always fine. In production, only origins listed in
 // HISAAB_ALLOWED_ORIGINS may call the API cross-origin (localhost stays open for dev/testing).
 const ALLOWED_ORIGINS = String(process.env.HISAAB_ALLOWED_ORIGINS || '').split(',').map(v => v.trim()).filter(Boolean);
 app.use(cors(IS_PRODUCTION ? { origin: (origin, callback) => callback(null, !origin || ALLOWED_ORIGINS.includes(origin)) } : {}));
+
+// Accept gzip-compressed JSON request bodies (e.g., from Android mobile sync) with a strict 50 MB decompressed cap
+const MAX_GZIP_DECOMPRESSED_BYTES = 50 * 1024 * 1024;
+app.use((req, res, next) => {
+  const encoding = String(req.headers['content-encoding'] || '').trim().toLowerCase();
+  if (encoding !== 'gzip') return next();
+  const gunzip = zlib.createGunzip();
+  const chunks = [];
+  let totalBytes = 0;
+  let responded = false;
+
+  const fail = (status, message) => {
+    if (responded) return;
+    responded = true;
+    req.unpipe(gunzip);
+    gunzip.destroy();
+    res.status(status).json({ status: 'error', message });
+  };
+
+  gunzip.on('data', (chunk) => {
+    totalBytes += chunk.length;
+    if (totalBytes > MAX_GZIP_DECOMPRESSED_BYTES) {
+      return fail(413, 'Decompressed request payload exceeds 50 MB limit');
+    }
+    chunks.push(chunk);
+  });
+  gunzip.on('error', () => fail(400, 'Invalid gzip request body'));
+  gunzip.on('end', () => {
+    if (responded) return;
+    responded = true;
+    const raw = Buffer.concat(chunks).toString('utf8');
+    if (!raw.trim()) {
+      req.body = {};
+      req._body = true;
+      return next();
+    }
+    try {
+      req.body = JSON.parse(raw);
+      req._body = true;
+      next();
+    } catch (_) {
+      res.status(400).json({ status: 'error', message: 'Invalid JSON inside gzip request body' });
+    }
+  });
+  req.on('error', () => fail(400, 'Failed to read compressed request body'));
+  req.pipe(gunzip);
+});
+
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
@@ -328,16 +393,27 @@ function appendLoginHistory(user, status, req) {
 function hashPassword(password, salt) {
   return crypto.pbkdf2Sync(String(password).trim(), String(salt), 120000, 32, 'sha256').toString('hex');
 }
-const SESSION_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours per-user expiring token
+const SESSION_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours sliding window
+const SESSION_MAX_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000; // 7 days hard maximum session lifetime
 
-function signSession(user, viewAs = null, ttlMs = SESSION_TTL_MS) {
+function canModifyUserCredentials(actorAuth, targetUser) {
+  if (!actorAuth || !targetUser) return false;
+  if (targetUser.key === 'owner') {
+    return String(actorAuth.sub || '') === String(targetUser._id || '');
+  }
+  return true;
+}
+
+function signSession(user, viewAs = null, ttlMs = SESSION_TTL_MS, maxExp = null) {
   const tv = Number(user.tokenVersion || 1);
   const role = user.role || (user.key === 'owner' ? 'admin' : 'user');
   const stateKey = getUserStateKey(user);
   const safeViewAs = (role === 'admin' && viewAs && viewAs.stateKey)
     ? { userId: String(viewAs.userId || ''), stateKey: String(viewAs.stateKey), username: String(viewAs.username || ''), displayName: String(viewAs.displayName || viewAs.username || '') }
     : null;
-  const exp = Date.now() + ttlMs;
+  const now = Date.now();
+  const resolvedMaxExp = typeof maxExp === 'number' ? maxExp : (now + SESSION_MAX_LIFETIME_MS);
+  const exp = ttlMs > 0 ? Math.min(now + ttlMs, resolvedMaxExp) : (now + ttlMs);
   const payload = Buffer.from(JSON.stringify({
     sub: String(user._id),
     username: user.username,
@@ -347,7 +423,9 @@ function signSession(user, viewAs = null, ttlMs = SESSION_TTL_MS) {
     stateKey,
     viewAs: safeViewAs,
     tv,
-    exp
+    iat: now,
+    exp,
+    maxExp: resolvedMaxExp
   })).toString('base64url');
   const sig = crypto.createHmac('sha256', AUTH_SECRET).update(payload).digest('base64url');
   return `${payload}.${sig}`;
@@ -360,7 +438,10 @@ function verifySignedToken(token) {
   if (signature.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) return null;
   try {
     const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
-    return data.exp > Date.now() ? data : null;
+    const now = Date.now();
+    if (!(data.exp > now)) return null;
+    if (typeof data.maxExp === 'number' && !(data.maxExp > now)) return null;
+    return data;
   } catch (_) { return null; }
 }
 function readBearerToken(req) {
@@ -417,6 +498,9 @@ async function ensureOwnerUser() {
       recoveryLockUntil: null,
       loginHistory: []
     });
+  }
+  if (IS_PRODUCTION) {
+    throw new Error('MongoDB connection is required in production (in-memory owner is disabled).');
   }
   if (!inMemoryOwner) {
     const salt = crypto.randomBytes(16).toString('hex');
@@ -478,6 +562,11 @@ async function verifyActiveSession(req) {
   const session = readSession(req);
   if (!session) return null;
   try {
+    // Always connect to MongoDB first when configured or in production, and fail closed if unavailable.
+    if (IS_PRODUCTION || process.env.MONGODB_URI || MONGODB_URI) {
+      await connectDb();
+      if (mongoose.connection.readyState !== 1) return null;
+    }
     if (mongoose.connection.readyState === 1) {
       let user = null;
       if (mongoose.isValidObjectId(session.sub)) {
@@ -498,7 +587,7 @@ async function verifyActiveSession(req) {
         viewAs: activeViewAs,
         stateKey: activeViewAs ? activeViewAs.stateKey : getUserStateKey(user)
       };
-    } else if (inMemoryOwner) {
+    } else if (!IS_PRODUCTION && inMemoryOwner) {
       if (String(session.sub) !== String(inMemoryOwner._id)) return null;
       if (inMemoryOwner.active === false || Number(inMemoryOwner.tokenVersion || 1) !== Number(session.tv || 1)) return null;
       const role = inMemoryOwner.role || 'admin';
@@ -507,8 +596,8 @@ async function verifyActiveSession(req) {
   } catch (_) {
     return null;
   }
-  const fallbackRole = session.role || 'user';
-  return { ...session, role: fallbackRole, isAdmin: fallbackRole === 'admin', stateKey: session.stateKey || 'primary' };
+  // Fail closed: never trust a token-only fallback without backing user verification.
+  return null;
 }
 // Every protected API route requires a valid per-user expiring Bearer token or HttpOnly session cookie.
 async function requireAuth(req, res, next) {
@@ -588,8 +677,9 @@ app.post('/api/auth/login', async (req, res) => {
     appendLoginHistory(user, 'success', req);
     if (typeof user.save === 'function') await user.save();
     const role = user.role || (user.key === 'owner' ? 'admin' : 'user');
-    const token = signSession(user);
-    const expiresAt = Date.now() + SESSION_TTL_MS;
+    const maxExpiresAt = Date.now() + SESSION_MAX_LIFETIME_MS;
+    const token = signSession(user, null, SESSION_TTL_MS, maxExpiresAt);
+    const expiresAt = Math.min(Date.now() + SESSION_TTL_MS, maxExpiresAt);
     authCookie(res, token);
     res.json({
       status: 'ok',
@@ -599,10 +689,45 @@ app.post('/api/auth/login', async (req, res) => {
       isAdmin: role === 'admin',
       token,
       expiresAt,
-      expiresIn: Math.floor(SESSION_TTL_MS / 1000),
+      maxExpiresAt,
+      expiresIn: Math.floor((expiresAt - Date.now()) / 1000),
       ownerKey: getUserStateKey(user)
     });
   } catch (error) { res.status(500).json({ status: 'error', message: 'Authentication service unavailable' }); }
+});
+app.post('/api/auth/refresh', requireAuth, async (req, res) => {
+  try {
+    const now = Date.now();
+    const maxExp = Number(req.auth?.maxExp || 0);
+    if (!maxExp || now >= maxExp) {
+      clearAuthCookie(res);
+      return res.status(401).json({ status: 'expired', message: 'Maximum session lifetime reached. Please sign in again.' });
+    }
+    const user = await findUserBySession(req.auth);
+    if (!user || user.active === false) {
+      clearAuthCookie(res);
+      return res.status(401).json({ status: 'unauthorized', message: 'Account is no longer active.' });
+    }
+    const remainingMs = maxExp - now;
+    const nextTtlMs = Math.min(SESSION_TTL_MS, remainingMs);
+    const token = signSession(user, req.auth.viewAs || null, nextTtlMs, maxExp);
+    const expiresAt = Math.min(now + nextTtlMs, maxExp);
+    const role = user.role || (user.key === 'owner' ? 'admin' : 'user');
+    authCookie(res, token);
+    res.json({
+      status: 'ok',
+      username: user.username,
+      displayName: user.displayName || user.username,
+      role,
+      isAdmin: role === 'admin',
+      token,
+      expiresAt,
+      maxExpiresAt: maxExp,
+      expiresIn: Math.max(0, Math.floor((expiresAt - now) / 1000))
+    });
+  } catch (error) {
+    res.status(500).json({ status: 'error', message: 'Could not refresh session.' });
+  }
 });
 app.post('/api/auth/change-password', requireAuth, async (req, res) => {
   try {
@@ -617,6 +742,9 @@ app.post('/api/auth/change-password', requireAuth, async (req, res) => {
     const newUsername = String(req.body?.newUsername || '').trim();
     const newPin = String(req.body?.newPin || '').trim();
     if (!user) return res.status(400).json({ status: 'error', message: 'User account not found.' });
+    if (!canModifyUserCredentials(req.auth, user)) {
+      return res.status(403).json({ status: 'forbidden', message: 'Only the primary owner can modify owner credentials.' });
+    }
     if (newPassword && newPassword.length < 4) {
       return res.status(400).json({ status: 'error', message: 'New password must be at least 4 characters.' });
     }
@@ -931,6 +1059,9 @@ app.patch('/api/admin/users/:id', requireAuth, requireAdmin, async (req, res) =>
       user.displayName = req.body.displayName.trim();
     }
     if (typeof req.body?.password === 'string' && req.body.password.trim()) {
+      if (!canModifyUserCredentials(req.auth, user)) {
+        return res.status(403).json({ status: 'forbidden', message: 'Only the primary owner can modify owner password, username, or PIN.' });
+      }
       const np = req.body.password.trim();
       if (np.length < 4) return res.status(400).json({ status: 'error', message: 'Password must be at least 4 characters.' });
       const salt = crypto.randomBytes(16).toString('hex');
@@ -941,6 +1072,9 @@ app.patch('/api/admin/users/:id', requireAuth, requireAdmin, async (req, res) =>
       user.tokenVersion = Number(user.tokenVersion || 1) + 1;
     }
     if (typeof req.body?.recoveryPin === 'string' && req.body.recoveryPin.trim()) {
+      if (!canModifyUserCredentials(req.auth, user)) {
+        return res.status(403).json({ status: 'forbidden', message: 'Only the primary owner can modify owner password, username, or PIN.' });
+      }
       const pin = req.body.recoveryPin.trim();
       if (!/^\d{4,8}$/.test(pin)) return res.status(400).json({ status: 'error', message: 'Recovery PIN must be 4 to 8 digits.' });
       const recSalt = crypto.randomBytes(16).toString('hex');
@@ -1012,7 +1146,9 @@ app.put('/api/admin/users/:id', requireAuth, requireAdmin, async (req, res) => {
       ? await HisaabAuthUser.findById(param)
       : await findUserByUsername(param);
     if (!user) return res.status(404).json({ status: 'error', message: 'User not found' });
-
+    if (!canModifyUserCredentials(req.auth, user)) {
+      return res.status(403).json({ status: 'forbidden', message: 'Only the primary owner can modify owner password, username, or PIN.' });
+    }
     const newUsername = String(req.body?.newUsername || '').trim();
     const newPassword = String(req.body?.newPassword || '').trim();
     if (!newUsername && !newPassword) {
@@ -1098,6 +1234,16 @@ app.get('/api/state', async (req, res) => {
   }
 });
 
+async function backupBeforeForceSave({ stateKey, existingDoc, backupModel = HisaabBackup }) {
+  if (!existingDoc || !existingDoc.state) return null;
+  const backup = await backupModel.create({
+    branch: stateKey,
+    state: existingDoc.state,
+    tag: 'pre-force-save'
+  });
+  return backup;
+}
+
 // 3. Save state (Per-user isolated tenant workspace with Compare-And-Set / OCC)
 app.post('/api/save', async (req, res) => {
   try {
@@ -1115,8 +1261,11 @@ app.post('/api/save', async (req, res) => {
 
     const doc = await HisaabState.findOne({ key: stateKey });
 
-    // Explicit force overwrite if user confirmed override
+    // Explicit force overwrite: ALWAYS back up the current server state first so no data is lost
     if (force === true) {
+      if (doc && doc.state) {
+        await backupBeforeForceSave({ stateKey, existingDoc: doc });
+      }
       const nextRevision = (doc ? (doc.revision || 0) : 0) + 1;
       const forced = await HisaabState.findOneAndUpdate(
         { key: stateKey },
@@ -1283,5 +1432,14 @@ if (!process.env.VERCEL && require.main === module) {
     });
 }
 
-app._testAuth = { signSession, verifySignedToken, readBearerToken };
+app._testAuth = {
+  signSession,
+  verifySignedToken,
+  readBearerToken,
+  validateProductionEnv,
+  canModifyUserCredentials,
+  backupBeforeForceSave,
+  SESSION_TTL_MS,
+  SESSION_MAX_LIFETIME_MS
+};
 module.exports = app;
