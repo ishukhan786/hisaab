@@ -348,10 +348,25 @@ const authUserSchema = new mongoose.Schema({
   failedRecoveryAttempts: { type: Number, default: 0 },
   recoveryLockUntil: { type: Date, default: null },
   loginHistory: { type: Array, default: [] },
+  lastSeenAt: { type: Date, default: null },
+  typingTo: { type: String, default: '' },
+  typingAt: { type: Date, default: null },
   createdAt: { type: Date, default: Date.now },
   updatedAt: { type: Date, default: Date.now }
 }, { minimize: false });
 const HisaabAuthUser = mongoose.models.HisaabAuthUser || mongoose.model('HisaabAuthUser', authUserSchema);
+
+const chatMessageSchema = new mongoose.Schema({
+  fromKey: { type: String, required: true, index: true },
+  toKey: { type: String, required: true, index: true },
+  fromUsername: { type: String, required: true },
+  toUsername: { type: String, required: true },
+  text: { type: String, required: true, trim: true, maxlength: 2000 },
+  readAt: { type: Date, default: null },
+  createdAt: { type: Date, default: Date.now, index: true }
+}, { minimize: false });
+chatMessageSchema.index({ fromKey: 1, toKey: 1, createdAt: -1 });
+const HisaabChatMessage = mongoose.models.HisaabChatMessage || mongoose.model('HisaabChatMessage', chatMessageSchema);
 
 function escapeRegex(str) {
   return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -1403,6 +1418,242 @@ app.get('/api/backup/:id', async (req, res) => {
     res.json({ status: 'ok', state: backup.state });
   } catch {
     res.status(500).json({ status: 'error', message: 'Could not read backup' });
+  }
+});
+
+// ==================== IN-APP TEXT CHAT, PRESENCE & TYPING ====================
+const CHAT_ONLINE_WINDOW_MS = 35 * 1000;
+const CHAT_TYPING_WINDOW_MS = 5 * 1000;
+
+function chatUserKey(username) {
+  return String(username || '').trim().toLowerCase();
+}
+
+app.post('/api/chat/heartbeat', requireAuth, async (req, res) => {
+  try {
+    await connectDb();
+    const meKey = chatUserKey(req.auth?.username);
+    if (!meKey) return res.status(401).json({ status: 'error', message: 'Unauthorized' });
+    const now = new Date();
+    const update = { lastSeenAt: now };
+    if (req.body && Object.prototype.hasOwnProperty.call(req.body, 'typingTo')) {
+      const targetKey = chatUserKey(req.body.typingTo);
+      update.typingTo = targetKey;
+      update.typingAt = targetKey ? now : null;
+    }
+    await HisaabAuthUser.updateOne(
+      { username: new RegExp('^' + escapeRegex(req.auth.username) + '$', 'i') },
+      { $set: update }
+    );
+    const unreadTotal = await HisaabChatMessage.countDocuments({ toKey: meKey, readAt: null });
+    res.json({ status: 'ok', unreadTotal });
+  } catch (error) {
+    res.status(500).json({ status: 'error', message: 'Heartbeat failed' });
+  }
+});
+
+app.get('/api/chat/threads', requireAuth, async (req, res) => {
+  try {
+    await connectDb();
+    await ensureOwnerUser();
+    const meUsername = String(req.auth?.username || '').trim();
+    const meKey = chatUserKey(meUsername);
+    if (!meKey) return res.status(401).json({ status: 'error', message: 'Unauthorized' });
+    const nowMs = Date.now();
+
+    // Mark caller as online
+    await HisaabAuthUser.updateOne(
+      { username: new RegExp('^' + escapeRegex(meUsername) + '$', 'i') },
+      { $set: { lastSeenAt: new Date(nowMs) } }
+    );
+
+    const users = await HisaabAuthUser.find({ active: { $ne: false } })
+      .select('key username role stateKey lastSeenAt typingTo typingAt')
+      .sort({ username: 1 })
+      .lean();
+    const states = await HisaabState.find({}, { key: 1, 'state.profilePhotoBase64': 1 }).lean();
+    const photoMap = new Map(
+      states.map(s => [
+        s.key,
+        typeof s.state?.profilePhotoBase64 === 'string' ? s.state.profilePhotoBase64.slice(0, 120000) : ''
+      ])
+    );
+
+    const allMyMsgs = await HisaabChatMessage.find({
+      $or: [{ fromKey: meKey }, { toKey: meKey }]
+    })
+      .sort({ createdAt: -1 })
+      .limit(500)
+      .lean();
+
+    const lastByPeer = new Map();
+    const unreadByPeer = new Map();
+    let unreadTotal = 0;
+
+    for (const m of allMyMsgs) {
+      const peerKey = m.fromKey === meKey ? m.toKey : m.fromKey;
+      if (!lastByPeer.has(peerKey)) {
+        lastByPeer.set(peerKey, m);
+      }
+      if (m.toKey === meKey && !m.readAt) {
+        unreadTotal++;
+        unreadByPeer.set(peerKey, (unreadByPeer.get(peerKey) || 0) + 1);
+      }
+    }
+
+    const threads = users
+      .filter(u => chatUserKey(u.username) !== meKey)
+      .map(u => {
+        const pKey = chatUserKey(u.username);
+        const sKey = getUserStateKey(u);
+        const lastMsg = lastByPeer.get(pKey);
+        const lastSeenMs = u.lastSeenAt ? new Date(u.lastSeenAt).getTime() : 0;
+        const typingAtMs = u.typingAt ? new Date(u.typingAt).getTime() : 0;
+        const isOnline = lastSeenMs > 0 && (nowMs - lastSeenMs) <= CHAT_ONLINE_WINDOW_MS;
+        const isTyping = u.typingTo === meKey && typingAtMs > 0 && (nowMs - typingAtMs) <= CHAT_TYPING_WINDOW_MS;
+        return {
+          username: u.username,
+          isAdmin: u.key === 'owner' || u.role === 'admin',
+          profilePhotoBase64: photoMap.get(sKey) || '',
+          isOnline,
+          lastSeenMs,
+          isTyping,
+          unreadCount: unreadByPeer.get(pKey) || 0,
+          lastMessage: lastMsg ? lastMsg.text : '',
+          lastMessageFromMe: lastMsg ? lastMsg.fromKey === meKey : false,
+          lastMessageAtMs: lastMsg ? new Date(lastMsg.createdAt).getTime() : 0
+        };
+      })
+      .sort((a, b) => {
+        if (b.lastMessageAtMs !== a.lastMessageAtMs) return b.lastMessageAtMs - a.lastMessageAtMs;
+        if (a.isOnline !== b.isOnline) return a.isOnline ? -1 : 1;
+        return a.username.localeCompare(b.username);
+      });
+
+    res.json({ status: 'ok', threads, unreadTotal });
+  } catch (error) {
+    res.status(500).json({ status: 'error', message: 'Could not load chat threads' });
+  }
+});
+
+app.get('/api/chat/messages', requireAuth, async (req, res) => {
+  try {
+    await connectDb();
+    const meUsername = String(req.auth?.username || '').trim();
+    const meKey = chatUserKey(meUsername);
+    const peerUsername = String(req.query?.with || '').trim();
+    const peerKey = chatUserKey(peerUsername);
+    if (!meKey || !peerKey || peerKey === meKey) {
+      return res.status(400).json({ status: 'error', message: 'Invalid chat recipient' });
+    }
+    const nowMs = Date.now();
+    await HisaabAuthUser.updateOne(
+      { username: new RegExp('^' + escapeRegex(meUsername) + '$', 'i') },
+      { $set: { lastSeenAt: new Date(nowMs) } }
+    );
+
+    const peer = await findUserByUsername(peerUsername);
+    if (!peer) return res.status(404).json({ status: 'error', message: 'User not found' });
+
+    if (String(req.query?.markRead || '1') !== '0') {
+      await HisaabChatMessage.updateMany(
+        { fromKey: peerKey, toKey: meKey, readAt: null },
+        { $set: { readAt: new Date(nowMs) } }
+      );
+    }
+
+    const docs = await HisaabChatMessage.find({
+      $or: [
+        { fromKey: meKey, toKey: peerKey },
+        { fromKey: peerKey, toKey: meKey }
+      ]
+    })
+      .sort({ createdAt: -1 })
+      .limit(120)
+      .lean();
+
+    const messages = docs.reverse().map(m => ({
+      id: String(m._id),
+      fromUsername: m.fromUsername,
+      toUsername: m.toUsername,
+      text: m.text,
+      fromMe: m.fromKey === meKey,
+      isRead: Boolean(m.readAt),
+      createdAtMs: new Date(m.createdAt).getTime()
+    }));
+
+    const lastSeenMs = peer.lastSeenAt ? new Date(peer.lastSeenAt).getTime() : 0;
+    const typingAtMs = peer.typingAt ? new Date(peer.typingAt).getTime() : 0;
+    const isOnline = lastSeenMs > 0 && (nowMs - lastSeenMs) <= CHAT_ONLINE_WINDOW_MS;
+    const isTyping = peer.typingTo === meKey && typingAtMs > 0 && (nowMs - typingAtMs) <= CHAT_TYPING_WINDOW_MS;
+
+    res.json({
+      status: 'ok',
+      peer: {
+        username: peer.username,
+        isOnline,
+        lastSeenMs,
+        isTyping
+      },
+      messages
+    });
+  } catch (error) {
+    res.status(500).json({ status: 'error', message: 'Could not load messages' });
+  }
+});
+
+app.post('/api/chat/send', requireAuth, async (req, res) => {
+  try {
+    await connectDb();
+    const meUsername = String(req.auth?.username || '').trim();
+    const meKey = chatUserKey(meUsername);
+    const toUsernameRaw = String(req.body?.toUsername || '').trim();
+    const text = String(req.body?.text || '').trim();
+    if (!meKey || !toUsernameRaw) {
+      return res.status(400).json({ status: 'error', message: 'Recipient is required' });
+    }
+    if (!text || text.length > 2000) {
+      return res.status(400).json({ status: 'error', message: 'Message must be between 1 and 2000 characters' });
+    }
+    const peer = await findUserByUsername(toUsernameRaw);
+    if (!peer || peer.active === false) {
+      return res.status(404).json({ status: 'error', message: 'Recipient not found' });
+    }
+    const peerKey = chatUserKey(peer.username);
+    if (peerKey === meKey) {
+      return res.status(400).json({ status: 'error', message: 'Cannot send message to yourself' });
+    }
+
+    const now = new Date();
+    const created = await HisaabChatMessage.create({
+      fromKey: meKey,
+      toKey: peerKey,
+      fromUsername: meUsername,
+      toUsername: peer.username,
+      text,
+      readAt: null,
+      createdAt: now
+    });
+
+    await HisaabAuthUser.updateOne(
+      { username: new RegExp('^' + escapeRegex(meUsername) + '$', 'i') },
+      { $set: { lastSeenAt: now, typingTo: '', typingAt: null } }
+    );
+
+    res.json({
+      status: 'ok',
+      message: {
+        id: String(created._id),
+        fromUsername: created.fromUsername,
+        toUsername: created.toUsername,
+        text: created.text,
+        fromMe: true,
+        isRead: false,
+        createdAtMs: now.getTime()
+      }
+    });
+  } catch (error) {
+    res.status(500).json({ status: 'error', message: 'Could not send message' });
   }
 });
 
