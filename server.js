@@ -351,6 +351,7 @@ const authUserSchema = new mongoose.Schema({
   lastSeenAt: { type: Date, default: null },
   typingTo: { type: String, default: '' },
   typingAt: { type: Date, default: null },
+  chatPublicKey: { type: String, default: '' },
   createdAt: { type: Date, default: Date.now },
   updatedAt: { type: Date, default: Date.now }
 }, { minimize: false });
@@ -361,7 +362,7 @@ const chatMessageSchema = new mongoose.Schema({
   toKey: { type: String, required: true, index: true },
   fromUsername: { type: String, required: true },
   toUsername: { type: String, required: true },
-  text: { type: String, required: true, trim: true, maxlength: 2000 },
+  text: { type: String, required: true, trim: true, maxlength: 4500 },
   readAt: { type: Date, default: null },
   createdAt: { type: Date, default: Date.now, index: true }
 }, { minimize: false });
@@ -1429,6 +1430,24 @@ function chatUserKey(username) {
   return String(username || '').trim().toLowerCase();
 }
 
+app.post('/api/chat/public-key', requireAuth, async (req, res) => {
+  try {
+    await connectDb();
+    const meUsername = String(req.auth?.username || '').trim();
+    const publicKey = String(req.body?.publicKey || '').trim();
+    if (!meUsername || !publicKey || publicKey.length > 512) {
+      return res.status(400).json({ status: 'error', message: 'Invalid public key' });
+    }
+    await HisaabAuthUser.updateOne(
+      { username: new RegExp('^' + escapeRegex(meUsername) + '$', 'i') },
+      { $set: { chatPublicKey: publicKey, lastSeenAt: new Date() } }
+    );
+    res.json({ status: 'ok' });
+  } catch {
+    res.status(500).json({ status: 'error', message: 'Could not save public key' });
+  }
+});
+
 app.post('/api/chat/heartbeat', requireAuth, async (req, res) => {
   try {
     await connectDb();
@@ -1468,7 +1487,7 @@ app.get('/api/chat/threads', requireAuth, async (req, res) => {
     );
 
     const users = await HisaabAuthUser.find({ active: { $ne: false } })
-      .select('key username role stateKey lastSeenAt typingTo typingAt')
+      .select('key username role stateKey lastSeenAt typingTo typingAt chatPublicKey')
       .sort({ username: 1 })
       .lean();
     const states = await HisaabState.find({}, { key: 1, 'state.profilePhotoBase64': 1 }).lean();
@@ -1515,6 +1534,7 @@ app.get('/api/chat/threads', requireAuth, async (req, res) => {
           username: u.username,
           isAdmin: u.key === 'owner' || u.role === 'admin',
           profilePhotoBase64: photoMap.get(sKey) || '',
+          chatPublicKey: u.chatPublicKey || '',
           isOnline,
           lastSeenMs,
           isTyping,
@@ -1591,6 +1611,7 @@ app.get('/api/chat/messages', requireAuth, async (req, res) => {
       status: 'ok',
       peer: {
         username: peer.username,
+        chatPublicKey: peer.chatPublicKey || '',
         isOnline,
         lastSeenMs,
         isTyping
@@ -1612,8 +1633,8 @@ app.post('/api/chat/send', requireAuth, async (req, res) => {
     if (!meKey || !toUsernameRaw) {
       return res.status(400).json({ status: 'error', message: 'Recipient is required' });
     }
-    if (!text || text.length > 2000) {
-      return res.status(400).json({ status: 'error', message: 'Message must be between 1 and 2000 characters' });
+    if (!text || text.length > 4500) {
+      return res.status(400).json({ status: 'error', message: 'Message must be between 1 and 4500 characters' });
     }
     const peer = await findUserByUsername(toUsernameRaw);
     if (!peer || peer.active === false) {
