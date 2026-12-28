@@ -978,7 +978,8 @@ app.get('/api/admin/users', requireAuth, requireAdmin, async (req, res) => {
         partyCount: Array.isArray(st.branches) ? st.branches.length : 0,
         registerCount: Array.isArray(st.rows) ? st.rows.length : 0,
         journalCount: Array.isArray(st.journal?.rows) ? st.journal.rows.length : 0,
-        khataCount: Array.isArray(st.khatas) ? st.khatas.length : 0
+        khataCount: Array.isArray(st.khatas) ? st.khatas.length : 0,
+        profilePhotoBase64: typeof st.profilePhotoBase64 === 'string' ? st.profilePhotoBase64.slice(0, 120000) : ''
       };
     });
     res.json({ status: 'ok', users: list });
