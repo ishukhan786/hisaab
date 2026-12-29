@@ -364,6 +364,7 @@ const chatMessageSchema = new mongoose.Schema({
   fromUsername: { type: String, required: true },
   toUsername: { type: String, required: true },
   text: { type: String, required: true, trim: true, maxlength: 4500 },
+  deliveredAt: { type: Date, default: null },
   readAt: { type: Date, default: null },
   createdAt: { type: Date, default: Date.now, index: true }
 }, { minimize: false });
@@ -1770,9 +1771,10 @@ app.get('/api/chat/messages', requireAuth, async (req, res) => {
     if (!peer) return res.status(404).json({ status: 'error', message: 'User not found' });
 
     if (String(req.query?.markRead || '1') !== '0') {
+      const nowDate = new Date(nowMs);
       const upd = await HisaabChatMessage.updateMany(
         { fromKey: peerKey, toKey: meKey, readAt: null },
-        { $set: { readAt: new Date(nowMs) } }
+        { $set: { readAt: nowDate, deliveredAt: nowDate } }
       );
       if (upd.modifiedCount > 0) {
         await triggerPusherEvent(`private-user-${pusherChannelKey(peer.username)}`, 'messages-read', {
@@ -1797,6 +1799,7 @@ app.get('/api/chat/messages', requireAuth, async (req, res) => {
       toUsername: m.toUsername,
       text: m.text,
       fromMe: m.fromKey === meKey,
+      isDelivered: Boolean(m.deliveredAt || m.readAt),
       isRead: Boolean(m.readAt),
       createdAtMs: new Date(m.createdAt).getTime()
     }));
@@ -1843,6 +1846,35 @@ app.post('/api/chat/fcm-token', requireAuth, async (req, res) => {
     res.json({ status: 'ok' });
   } catch {
     res.status(500).json({ status: 'error', message: 'Could not update FCM token' });
+  }
+});
+
+app.post('/api/chat/delivered', requireAuth, async (req, res) => {
+  try {
+    await connectDb();
+    const meUsername = String(req.auth?.username || '').trim();
+    const meKey = chatUserKey(meUsername);
+    const fromUsernameRaw = String(req.body?.fromUsername || '').trim();
+    if (!meKey) return res.status(401).json({ status: 'error', message: 'Unauthorized' });
+    const now = new Date();
+    const filter = { toKey: meKey, deliveredAt: null };
+    if (fromUsernameRaw) {
+      filter.fromKey = chatUserKey(fromUsernameRaw);
+    }
+    const pendingSenders = await HisaabChatMessage.distinct('fromUsername', filter);
+    if (pendingSenders.length > 0) {
+      await HisaabChatMessage.updateMany(filter, { $set: { deliveredAt: now } });
+      for (const senderName of pendingSenders) {
+        if (senderName) {
+          await triggerPusherEvent(`private-user-${pusherChannelKey(senderName)}`, 'messages-delivered', {
+            byUsername: meUsername
+          });
+        }
+      }
+    }
+    res.json({ status: 'ok', count: pendingSenders.length });
+  } catch {
+    res.status(500).json({ status: 'error', message: 'Could not acknowledge delivery' });
   }
 });
 
