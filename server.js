@@ -352,6 +352,7 @@ const authUserSchema = new mongoose.Schema({
   typingTo: { type: String, default: '' },
   typingAt: { type: Date, default: null },
   chatPublicKey: { type: String, default: '' },
+  fcmToken: { type: String, default: '' },
   createdAt: { type: Date, default: Date.now },
   updatedAt: { type: Date, default: Date.now }
 }, { minimize: false });
@@ -1448,6 +1449,113 @@ function getPusherConfig() {
   };
 }
 
+let cachedFcmAccessToken = '';
+let cachedFcmAccessTokenExpMs = 0;
+
+function getFirebaseServiceAccount() {
+  const raw = String(process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '').trim();
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    const projectId = String(parsed.project_id || '').trim();
+    const clientEmail = String(parsed.client_email || '').trim();
+    const privateKey = String(parsed.private_key || '').replace(/\\n/g, '\n').trim();
+    if (!projectId || !clientEmail || !privateKey) return null;
+    return { projectId, clientEmail, privateKey };
+  } catch {
+    return null;
+  }
+}
+
+function base64UrlEncode(input) {
+  return Buffer.from(input)
+    .toString('base64')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/g, '');
+}
+
+async function getFcmAccessToken() {
+  const sa = getFirebaseServiceAccount();
+  if (!sa) return null;
+  const nowMs = Date.now();
+  if (cachedFcmAccessToken && nowMs < cachedFcmAccessTokenExpMs - 60000) {
+    return { token: cachedFcmAccessToken, projectId: sa.projectId };
+  }
+  const iat = Math.floor(nowMs / 1000);
+  const exp = iat + 3600;
+  const header = base64UrlEncode(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+  const claim = base64UrlEncode(JSON.stringify({
+    iss: sa.clientEmail,
+    scope: 'https://www.googleapis.com/auth/firebase.messaging',
+    aud: 'https://oauth2.googleapis.com/token',
+    iat,
+    exp
+  }));
+  const signingInput = `${header}.${claim}`;
+  const signer = crypto.createSign('RSA-SHA256');
+  signer.update(signingInput);
+  signer.end();
+  const sig = base64UrlEncode(signer.sign(sa.privateKey));
+  const jwt = `${signingInput}.${sig}`;
+
+  const resp = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: `grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=${encodeURIComponent(jwt)}`
+  });
+  if (!resp.ok) return null;
+  const json = await resp.json();
+  const accessToken = String(json?.access_token || '').trim();
+  const expiresInSec = Number(json?.expires_in || 3600);
+  if (!accessToken) return null;
+  cachedFcmAccessToken = accessToken;
+  cachedFcmAccessTokenExpMs = nowMs + expiresInSec * 1000;
+  return { token: accessToken, projectId: sa.projectId };
+}
+
+async function sendFcmChatNotification(fcmToken, fromUsername) {
+  const token = String(fcmToken || '').trim();
+  if (!token) return;
+  try {
+    const auth = await getFcmAccessToken();
+    if (!auth) return;
+    const url = `https://fcm.googleapis.com/v1/projects/${auth.projectId}/messages:send`;
+    const resp = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${auth.token}`
+      },
+      body: JSON.stringify({
+        message: {
+          token,
+          notification: {
+            title: String(fromUsername || 'Hisaab Chat'),
+            body: 'New encrypted message'
+          },
+          data: {
+            type: 'chat_message',
+            fromUsername: String(fromUsername || '')
+          },
+          android: {
+            priority: 'HIGH',
+            notification: {
+              channel_id: 'hisaab_chat_messages',
+              sound: 'default'
+            }
+          }
+        }
+      })
+    });
+    if (resp.status === 404 || resp.status === 410) {
+      await HisaabAuthUser.updateMany({ fcmToken: token }, { $set: { fcmToken: '' } }).catch(() => {});
+    }
+  } catch {
+    // Best-effort push; message is already persisted in MongoDB.
+  }
+}
+
 async function triggerPusherEvent(channel, eventName, dataObj) {
   const cfg = getPusherConfig();
   if (!cfg.enabled) return;
@@ -1705,6 +1813,30 @@ app.get('/api/chat/messages', requireAuth, async (req, res) => {
   }
 });
 
+app.post('/api/chat/fcm-token', requireAuth, async (req, res) => {
+  try {
+    await connectDb();
+    const meUsername = String(req.auth?.username || '').trim();
+    const fcmToken = String(req.body?.fcmToken || '').trim().slice(0, 512);
+    if (!meUsername) {
+      return res.status(401).json({ status: 'error', message: 'Unauthorized' });
+    }
+    if (fcmToken) {
+      await HisaabAuthUser.updateMany(
+        { fcmToken, username: { $not: new RegExp('^' + escapeRegex(meUsername) + '$', 'i') } },
+        { $set: { fcmToken: '' } }
+      );
+    }
+    await HisaabAuthUser.updateOne(
+      { username: new RegExp('^' + escapeRegex(meUsername) + '$', 'i') },
+      { $set: { fcmToken, updatedAt: new Date() } }
+    );
+    res.json({ status: 'ok' });
+  } catch {
+    res.status(500).json({ status: 'error', message: 'Could not update FCM token' });
+  }
+});
+
 app.post('/api/chat/send', requireAuth, async (req, res) => {
   try {
     await connectDb();
@@ -1755,6 +1887,10 @@ app.post('/api/chat/send', requireAuth, async (req, res) => {
         createdAtMs: now.getTime()
       }
     });
+
+    if (peer.fcmToken) {
+      await sendFcmChatNotification(peer.fcmToken, meUsername);
+    }
 
     res.json({
       status: 'ok',
