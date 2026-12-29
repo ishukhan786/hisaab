@@ -1556,7 +1556,7 @@ async function sendFcmChatNotification(fcmToken, fromUsername, bodyText = 'New e
           android: {
             priority: 'HIGH',
             notification: {
-              channel_id: 'hisaab_chat_messages',
+              channel_id: 'hisaab_chat_messages_v2',
               sound: 'default'
             }
           }
