@@ -370,6 +370,18 @@ const chatMessageSchema = new mongoose.Schema({
 chatMessageSchema.index({ fromKey: 1, toKey: 1, createdAt: -1 });
 const HisaabChatMessage = mongoose.models.HisaabChatMessage || mongoose.model('HisaabChatMessage', chatMessageSchema);
 
+const chatMediaRelaySchema = new mongoose.Schema({
+  fromKey: { type: String, required: true, index: true },
+  toKey: { type: String, required: true, index: true },
+  fromUsername: { type: String, required: true },
+  toUsername: { type: String, required: true },
+  mediaType: { type: String, enum: ['image', 'voice'], required: true },
+  durationMs: { type: Number, default: 0 },
+  encryptedPayload: { type: String, required: true, maxlength: 2200000 },
+  createdAt: { type: Date, default: Date.now, expires: 7 * 24 * 3600 }
+}, { minimize: false });
+const HisaabChatMediaRelay = mongoose.models.HisaabChatMediaRelay || mongoose.model('HisaabChatMediaRelay', chatMediaRelaySchema);
+
 function escapeRegex(str) {
   return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -1517,7 +1529,7 @@ async function getFcmAccessToken() {
   return { token: accessToken, projectId: sa.projectId };
 }
 
-async function sendFcmChatNotification(fcmToken, fromUsername) {
+async function sendFcmChatNotification(fcmToken, fromUsername, bodyText = 'New encrypted message') {
   const token = String(fcmToken || '').trim();
   if (!token) return;
   try {
@@ -1535,7 +1547,7 @@ async function sendFcmChatNotification(fcmToken, fromUsername) {
           token,
           notification: {
             title: String(fromUsername || 'Hisaab Chat'),
-            body: 'New encrypted message'
+            body: String(bodyText || 'New encrypted message')
           },
           data: {
             type: 'chat_message',
@@ -1909,6 +1921,148 @@ app.post('/api/chat/send', requireAuth, async (req, res) => {
     });
   } catch (error) {
     res.status(500).json({ status: 'error', message: 'Could not send message' });
+  }
+});
+
+// Temporary encrypted media relay: deleted from MongoDB as soon as receiver saves locally (or TTL 7d).
+app.post('/api/chat/send-media', requireAuth, async (req, res) => {
+  try {
+    await connectDb();
+    const meUsername = String(req.auth?.username || '').trim();
+    const meKey = chatUserKey(meUsername);
+    const toUsernameRaw = String(req.body?.toUsername || '').trim();
+    const mediaType = String(req.body?.mediaType || '').trim();
+    const durationMs = Math.max(0, Math.min(300000, Number(req.body?.durationMs || 0) || 0));
+    const encryptedPayload = String(req.body?.encryptedPayload || '').trim();
+    if (!meKey || !toUsernameRaw) {
+      return res.status(400).json({ status: 'error', message: 'Recipient is required' });
+    }
+    if (mediaType !== 'image' && mediaType !== 'voice') {
+      return res.status(400).json({ status: 'error', message: 'Invalid mediaType' });
+    }
+    if (!encryptedPayload.startsWith('E2EE1:') || encryptedPayload.length > 2200000) {
+      return res.status(400).json({ status: 'error', message: 'Media payload must be E2EE encrypted and under 1.5MB' });
+    }
+    const peer = await findUserByUsername(toUsernameRaw);
+    if (!peer || peer.active === false) {
+      return res.status(404).json({ status: 'error', message: 'Recipient not found' });
+    }
+    const peerKey = chatUserKey(peer.username);
+    if (peerKey === meKey) {
+      return res.status(400).json({ status: 'error', message: 'Cannot send media to yourself' });
+    }
+
+    const now = new Date();
+    const relay = await HisaabChatMediaRelay.create({
+      fromKey: meKey,
+      toKey: peerKey,
+      fromUsername: meUsername,
+      toUsername: peer.username,
+      mediaType,
+      durationMs,
+      encryptedPayload,
+      createdAt: now
+    });
+
+    const markerText = `MEDIA1:${mediaType}:${String(relay._id)}:${durationMs}`;
+    const created = await HisaabChatMessage.create({
+      fromKey: meKey,
+      toKey: peerKey,
+      fromUsername: meUsername,
+      toUsername: peer.username,
+      text: markerText,
+      readAt: null,
+      createdAt: now
+    });
+
+    await HisaabAuthUser.updateOne(
+      { username: new RegExp('^' + escapeRegex(meUsername) + '$', 'i') },
+      { $set: { lastSeenAt: now, typingTo: '', typingAt: null } }
+    );
+
+    await triggerPusherEvent(`private-user-${pusherChannelKey(peer.username)}`, 'new-message', {
+      fromUsername: meUsername,
+      message: {
+        id: String(created._id),
+        fromUsername: created.fromUsername,
+        toUsername: created.toUsername,
+        text: created.text,
+        fromMe: false,
+        isRead: false,
+        createdAtMs: now.getTime()
+      }
+    });
+
+    if (peer.fcmToken) {
+      const fcmBody = mediaType === 'voice' ? 'Sent a voice message' : 'Sent a photo';
+      await sendFcmChatNotification(peer.fcmToken, meUsername, fcmBody);
+    }
+
+    res.json({
+      status: 'ok',
+      mediaId: String(relay._id),
+      message: {
+        id: String(created._id),
+        fromUsername: created.fromUsername,
+        toUsername: created.toUsername,
+        text: created.text,
+        fromMe: true,
+        isRead: false,
+        createdAtMs: now.getTime()
+      }
+    });
+  } catch (error) {
+    res.status(500).json({ status: 'error', message: 'Could not send media' });
+  }
+});
+
+app.get('/api/chat/media/:id', requireAuth, async (req, res) => {
+  try {
+    await connectDb();
+    const meKey = chatUserKey(req.auth?.username);
+    const id = String(req.params.id || '').trim();
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({ status: 'error', message: 'Invalid media id' });
+    }
+    const relay = await HisaabChatMediaRelay.findById(id).lean();
+    if (!relay) {
+      return res.status(404).json({ status: 'expired', message: 'Media already delivered or expired' });
+    }
+    if (relay.toKey !== meKey && relay.fromKey !== meKey) {
+      return res.status(403).json({ status: 'forbidden', message: 'Access denied' });
+    }
+    res.json({
+      status: 'ok',
+      id: String(relay._id),
+      fromUsername: relay.fromUsername,
+      mediaType: relay.mediaType,
+      durationMs: relay.durationMs || 0,
+      encryptedPayload: relay.encryptedPayload
+    });
+  } catch {
+    res.status(500).json({ status: 'error', message: 'Could not fetch media' });
+  }
+});
+
+app.delete('/api/chat/media/:id', requireAuth, async (req, res) => {
+  try {
+    await connectDb();
+    const meKey = chatUserKey(req.auth?.username);
+    const id = String(req.params.id || '').trim();
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({ status: 'error', message: 'Invalid media id' });
+    }
+    const relay = await HisaabChatMediaRelay.findById(id).select('toKey fromKey').lean();
+    if (!relay) {
+      return res.json({ status: 'ok', deleted: false });
+    }
+    if (relay.toKey !== meKey) {
+      return res.status(403).json({ status: 'forbidden', message: 'Only recipient can acknowledge deletion' });
+    }
+    await HisaabChatMediaRelay.deleteOne({ _id: id });
+    res.json({ status: 'ok', deleted: true });
+  } catch {
+    res.status(500).json({ status: 'error', message: 'Could not delete relay media' });
   }
 });
 
