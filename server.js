@@ -1545,20 +1545,14 @@ async function sendFcmChatNotification(fcmToken, fromUsername, bodyText = 'New e
       body: JSON.stringify({
         message: {
           token,
-          notification: {
+          data: {
+            type: 'chat_message',
+            fromUsername: String(fromUsername || ''),
             title: String(fromUsername || 'Hisaab Chat'),
             body: String(bodyText || 'New encrypted message')
           },
-          data: {
-            type: 'chat_message',
-            fromUsername: String(fromUsername || '')
-          },
           android: {
-            priority: 'HIGH',
-            notification: {
-              channel_id: 'hisaab_chat_messages_v2',
-              sound: 'default'
-            }
+            priority: 'HIGH'
           }
         }
       })
