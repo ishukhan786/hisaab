@@ -584,7 +584,7 @@ async function verifyActiveSession(req) {
     // Always connect to MongoDB first when configured or in production, and fail closed if unavailable.
     if (IS_PRODUCTION || process.env.MONGODB_URI || MONGODB_URI) {
       await connectDb();
-      if (mongoose.connection.readyState !== 1) return null;
+      if (mongoose.connection.readyState !== 1) return { __dbUnavailable: true };
     }
     if (mongoose.connection.readyState === 1) {
       let user = null;
@@ -613,7 +613,7 @@ async function verifyActiveSession(req) {
       return { ...session, role, isAdmin: role === 'admin', stateKey: 'primary', displayName: inMemoryOwner.displayName || inMemoryOwner.username };
     }
   } catch (_) {
-    return null;
+    return { __dbUnavailable: true };
   }
   // Fail closed: never trust a token-only fallback without backing user verification.
   return null;
@@ -621,6 +621,9 @@ async function verifyActiveSession(req) {
 // Every protected API route requires a valid per-user expiring Bearer token or HttpOnly session cookie.
 async function requireAuth(req, res, next) {
   const session = await verifyActiveSession(req);
+  if (session && session.__dbUnavailable) {
+    return res.status(503).json({ status: 'unavailable', message: 'Database temporarily unavailable, please retry.' });
+  }
   if (!session) {
     clearAuthCookie(res);
     return res.status(401).json({ status: 'unauthorized', message: 'Login required' });
