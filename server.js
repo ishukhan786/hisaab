@@ -1430,6 +1430,74 @@ function chatUserKey(username) {
   return String(username || '').trim().toLowerCase();
 }
 
+function pusherChannelKey(username) {
+  return String(username || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '_');
+}
+
+function getPusherConfig() {
+  const appId = String(process.env.PUSHER_APP_ID || '').trim();
+  const key = String(process.env.PUSHER_KEY || '').trim();
+  const secret = String(process.env.PUSHER_SECRET || '').trim();
+  const cluster = String(process.env.PUSHER_CLUSTER || '').trim();
+  return {
+    enabled: Boolean(appId && key && secret && cluster),
+    appId,
+    key,
+    secret,
+    cluster
+  };
+}
+
+async function triggerPusherEvent(channel, eventName, dataObj) {
+  const cfg = getPusherConfig();
+  if (!cfg.enabled) return;
+  try {
+    const bodyStr = JSON.stringify({
+      name: eventName,
+      channel,
+      data: JSON.stringify(dataObj)
+    });
+    const bodyMd5 = crypto.createHash('md5').update(bodyStr, 'utf8').digest('hex');
+    const authTimestamp = Math.floor(Date.now() / 1000).toString();
+    const pathUrl = `/apps/${cfg.appId}/events`;
+    const queryStr = `auth_key=${cfg.key}&auth_timestamp=${authTimestamp}&auth_version=1.0&body_md5=${bodyMd5}`;
+    const stringToSign = `POST\n${pathUrl}\n${queryStr}`;
+    const authSignature = crypto.createHmac('sha256', cfg.secret).update(stringToSign).digest('hex');
+    const url = `https://api-${cfg.cluster}.pusher.com${pathUrl}?${queryStr}&auth_signature=${authSignature}`;
+    await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: bodyStr
+    });
+  } catch {
+    // Non-blocking: polling fallback remains active if Pusher is unreachable
+  }
+}
+
+app.get('/api/chat/pusher-config', requireAuth, (req, res) => {
+  const cfg = getPusherConfig();
+  res.json({
+    status: 'ok',
+    enabled: cfg.enabled,
+    key: cfg.enabled ? cfg.key : '',
+    cluster: cfg.enabled ? cfg.cluster : ''
+  });
+});
+
+app.post('/api/chat/pusher-auth', requireAuth, (req, res) => {
+  const cfg = getPusherConfig();
+  if (!cfg.enabled) return res.status(503).json({ status: 'error', message: 'Realtime not configured' });
+  const socketId = String(req.body?.socket_id || '').trim();
+  const channelName = String(req.body?.channel_name || '').trim();
+  const meKey = pusherChannelKey(req.auth?.username);
+  const expectedChannel = `private-user-${meKey}`;
+  if (!socketId || channelName !== expectedChannel) {
+    return res.status(403).json({ status: 'error', message: 'Forbidden channel' });
+  }
+  const sig = crypto.createHmac('sha256', cfg.secret).update(`${socketId}:${channelName}`).digest('hex');
+  res.json({ auth: `${cfg.key}:${sig}` });
+});
+
 app.post('/api/chat/public-key', requireAuth, async (req, res) => {
   try {
     await connectDb();
@@ -1464,6 +1532,15 @@ app.post('/api/chat/heartbeat', requireAuth, async (req, res) => {
       { username: new RegExp('^' + escapeRegex(req.auth.username) + '$', 'i') },
       { $set: update }
     );
+    if (req.body && Object.prototype.hasOwnProperty.call(req.body, 'typingTo')) {
+      const targetKey = chatUserKey(req.body.typingTo);
+      if (targetKey) {
+        await triggerPusherEvent(`private-user-${pusherChannelKey(targetKey)}`, 'typing', {
+          fromUsername: req.auth.username,
+          isTyping: true
+        });
+      }
+    }
     const unreadTotal = await HisaabChatMessage.countDocuments({ toKey: meKey, readAt: null });
     res.json({ status: 'ok', unreadTotal });
   } catch (error) {
@@ -1576,10 +1653,15 @@ app.get('/api/chat/messages', requireAuth, async (req, res) => {
     if (!peer) return res.status(404).json({ status: 'error', message: 'User not found' });
 
     if (String(req.query?.markRead || '1') !== '0') {
-      await HisaabChatMessage.updateMany(
+      const upd = await HisaabChatMessage.updateMany(
         { fromKey: peerKey, toKey: meKey, readAt: null },
         { $set: { readAt: new Date(nowMs) } }
       );
+      if (upd.modifiedCount > 0) {
+        await triggerPusherEvent(`private-user-${pusherChannelKey(peer.username)}`, 'messages-read', {
+          byUsername: meUsername
+        });
+      }
     }
 
     const docs = await HisaabChatMessage.find({
@@ -1660,6 +1742,19 @@ app.post('/api/chat/send', requireAuth, async (req, res) => {
       { username: new RegExp('^' + escapeRegex(meUsername) + '$', 'i') },
       { $set: { lastSeenAt: now, typingTo: '', typingAt: null } }
     );
+
+    await triggerPusherEvent(`private-user-${pusherChannelKey(peer.username)}`, 'new-message', {
+      fromUsername: meUsername,
+      message: {
+        id: String(created._id),
+        fromUsername: created.fromUsername,
+        toUsername: created.toUsername,
+        text: created.text,
+        fromMe: false,
+        isRead: false,
+        createdAtMs: now.getTime()
+      }
+    });
 
     res.json({
       status: 'ok',
