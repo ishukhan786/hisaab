@@ -2066,6 +2066,38 @@ app.delete('/api/chat/media/:id', requireAuth, async (req, res) => {
   }
 });
 
+app.delete('/api/chat/message/:id', requireAuth, async (req, res) => {
+  try {
+    await connectDb();
+    const meKey = chatUserKey(req.auth?.username);
+    const id = String(req.params.id || '').trim();
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({ status: 'error', message: 'Invalid message id' });
+    }
+    const msg = await HisaabChatMessage.findById(id).lean();
+    if (!msg) {
+      return res.json({ status: 'ok', deleted: false });
+    }
+    if (msg.fromKey !== meKey) {
+      return res.status(403).json({ status: 'forbidden', message: 'Only sender can delete for everyone' });
+    }
+    await HisaabChatMessage.deleteOne({ _id: id });
+    if (typeof msg.text === 'string' && msg.text.startsWith('MEDIA1:')) {
+      const parts = msg.text.split(':');
+      if (parts.length >= 3 && mongoose.isValidObjectId(parts[2])) {
+        await HisaabChatMediaRelay.deleteOne({ _id: parts[2] }).catch(() => {});
+      }
+    }
+    await triggerPusherEvent(`private-user-${pusherChannelKey(msg.toUsername)}`, 'message-deleted', {
+      messageId: id,
+      fromUsername: msg.fromUsername
+    });
+    res.json({ status: 'ok', deleted: true });
+  } catch {
+    res.status(500).json({ status: 'error', message: 'Could not delete message' });
+  }
+});
+
 // Fallback to index.html for SPA routes (only for HTML GET requests without file extensions)
 app.use((req, res) => {
   if (req.path.startsWith('/api')) {
