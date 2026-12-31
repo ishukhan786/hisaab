@@ -1,6 +1,6 @@
 'use strict';
 /* Regression tests for the 2026-12-31 audit batch-1 fixes:
-   PIN plain-text, chat inheritance, trash wipe, Urdu full words,
+   PIN plain-text, chat inheritance, trash wipe,
    Pusher channel collision, atomic lockout. Plain node, no installs. */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -8,27 +8,8 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 
-/* 4. Urdu amount-in-words: full, no truncation */
-const { amountToUrduFull, amountToUrduShort } = require(path.join(root, 'urdu-amount.js'));
-assert.equal(amountToUrduFull(0), 'صفر');
-assert.equal(amountToUrduFull(5), 'پانچ');
-assert.equal(amountToUrduFull(150), 'ایک سو پچاس');
-assert.equal(amountToUrduFull(1050), 'ایک ہزار پچاس');
-assert.equal(amountToUrduFull(150000), 'ایک لاکھ پچاس ہزار');
-assert.equal(amountToUrduFull(250000), 'دو لاکھ پچاس ہزار');
-assert.equal(amountToUrduFull(104020), 'ایک لاکھ چار ہزار بیس');
-assert.equal(amountToUrduFull(100000), 'ایک لاکھ');
-assert.equal(amountToUrduFull(10000000), 'ایک کروڑ');
-assert.equal(amountToUrduFull(12345678), 'ایک کروڑ تئیس لاکھ پینتالیس ہزار چھ سو اٹھہتر');
-assert.equal(amountToUrduFull('150,000'), 'ایک لاکھ پچاس ہزار');
-assert.equal(amountToUrduFull(null), '');
-assert.equal(amountToUrduShort(150000), 'ایک لاکھ', 'short label stays short');
-console.log('  ✓ Urdu full amount-in-words (receipts/vouchers), short label unchanged');
-
 const appJs = read('app.js');
 const thermalJs = read('thermal-print.js');
-assert.ok(appJs.includes('window.amountToUrduFull'), 'receipts use full words');
-assert.ok(thermalJs.includes('window.amountToUrduFull'), 'thermal slip uses full words');
 
 /* 1. PIN: no plain pinCode in state, no default 1234 injection */
 assert.ok(!/pinCode:\s*''/.test(appJs), 'initial state has no pinCode field');

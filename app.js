@@ -3599,7 +3599,7 @@
       const safeFmt = v => { const n = integerAmount(v); return n !== null ? formatted(n) : (v || '0'); };
       const isAfn = partyCurrency(row.branch) === 'afn';
       const formattedPkr = safeFmt(row.pkr);
-      const toUrdu = window.amountToUrduFull || (typeof amountToUrduFull !== 'undefined' ? amountToUrduFull : null);
+      const toUrdu = window.amountToUrduShort || (typeof amountToUrduShort !== 'undefined' ? amountToUrduShort : null);
       const urduShort = toUrdu && formattedPkr && formattedPkr !== '0' && formattedPkr !== '—' ? toUrdu(formattedPkr) : '';
       const unitWord = isAfn ? 'افغانی' : 'روپے';
       const values = {
@@ -3670,7 +3670,7 @@
       const numAmt = integerAmount(rawAmt);
       const safeAmt = numAmt !== null ? formatted(numAmt) : (rawAmt || '0');
 
-      const toUrdu = window.amountToUrduFull || (typeof amountToUrduFull !== 'undefined' ? amountToUrduFull : null);
+      const toUrdu = window.amountToUrduShort || (typeof amountToUrduShort !== 'undefined' ? amountToUrduShort : null);
       const urduShort = toUrdu && safeAmt && safeAmt !== '0' && safeAmt !== '—' ? toUrdu(safeAmt) : '';
 
       const serialStr = typeof serial === 'number' || typeof serial === 'string'
