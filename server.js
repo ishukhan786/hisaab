@@ -422,6 +422,58 @@ function appendLoginHistory(user, status, req) {
   user.loginHistory = [{ at: new Date().toISOString(), status, ip, device }, ...prev].slice(0, 15);
 }
 
+/* Atomically count a failed login/recovery attempt so parallel requests
+   cannot bypass the lockout. Returns { locked, fails }. */
+async function registerFailedAttempt(user, kind, req) {
+  const isLogin = kind === 'login';
+  const failField = isLogin ? 'failedLoginAttempts' : 'failedRecoveryAttempts';
+  const lockField = isLogin ? 'loginLockUntil' : 'recoveryLockUntil';
+  const maxAttempts = isLogin ? LOGIN_MAX_ATTEMPTS : RECOVERY_MAX_ATTEMPTS;
+  const lockMs = isLogin ? LOGIN_LOCK_MS : RECOVERY_LOCK_MS;
+  const historyStatus = isLogin ? 'failed' : 'recovery-failed';
+  const lockedStatus = isLogin ? 'locked' : 'recovery-locked';
+  if (mongoose.connection.readyState === 1 && mongoose.isValidObjectId(user._id)) {
+    const updated = await HisaabAuthUser.findOneAndUpdate(
+      { _id: user._id },
+      { $inc: { [failField]: 1 } },
+      { returnDocument: 'after' }
+    ).lean();
+    const fails = Number(updated?.[failField] || 0);
+    if (fails >= maxAttempts) {
+      const lockUntil = new Date(Date.now() + lockMs);
+      const lockedDoc = await HisaabAuthUser.findOneAndUpdate(
+        { _id: user._id, [failField]: { $gte: maxAttempts } },
+        { $set: { [failField]: 0, [lockField]: lockUntil } },
+        { returnDocument: 'after' }
+      ).lean();
+      if (lockedDoc) {
+        const { ip, device } = getClientMeta(req);
+        await HisaabAuthUser.updateOne({ _id: user._id }, {
+          $push: { loginHistory: { $each: [{ at: new Date().toISOString(), status: lockedStatus, ip, device }], $position: 0, $slice: 15 } }
+        });
+        return { locked: true, fails };
+      }
+      return { locked: true, fails };
+    }
+    const { ip, device } = getClientMeta(req);
+    await HisaabAuthUser.updateOne({ _id: user._id }, {
+      $push: { loginHistory: { $each: [{ at: new Date().toISOString(), status: historyStatus, ip, device }], $position: 0, $slice: 15 } }
+    });
+    return { locked: false, fails };
+  }
+  /* In-memory owner fallback (dev only): single process, plain increment. */
+  const fails = Number(user[failField] || 0) + 1;
+  if (fails >= maxAttempts) {
+    user[failField] = 0;
+    user[lockField] = new Date(Date.now() + lockMs);
+    appendLoginHistory(user, lockedStatus, req);
+    return { locked: true, fails };
+  }
+  user[failField] = fails;
+  appendLoginHistory(user, historyStatus, req);
+  return { locked: false, fails };
+}
+
 function hashPassword(password, salt) {
   return crypto.pbkdf2Sync(String(password).trim(), String(salt), 120000, 32, 'sha256').toString('hex');
 }
@@ -686,21 +738,14 @@ app.post('/api/auth/login', async (req, res) => {
       crypto.timingSafeEqual(Buffer.from(candidate), Buffer.from(user.passwordHash));
 
     if (!valid) {
-      const nextFails = Number(user.failedLoginAttempts || 0) + 1;
-      if (nextFails >= LOGIN_MAX_ATTEMPTS) {
-        user.failedLoginAttempts = 0;
-        user.loginLockUntil = new Date(now + LOGIN_LOCK_MS);
-        appendLoginHistory(user, 'locked', req);
-        if (typeof user.save === 'function') await user.save();
+      const attempt = await registerFailedAttempt(user, 'login', req);
+      if (attempt.locked) {
         return res.status(429).json({
           status: 'locked',
           message: 'Too many failed attempts. Account locked for 15 minutes.'
         });
       }
-      user.failedLoginAttempts = nextFails;
-      appendLoginHistory(user, 'failed', req);
-      if (typeof user.save === 'function') await user.save();
-      const left = LOGIN_MAX_ATTEMPTS - nextFails;
+      const left = LOGIN_MAX_ATTEMPTS - attempt.fails;
       return res.status(401).json({
         status: 'error',
         message: `Invalid username or password (${left} attempt${left === 1 ? '' : 's'} remaining).`
@@ -794,6 +839,7 @@ app.post('/api/auth/change-password', requireAuth, async (req, res) => {
       crypto.timingSafeEqual(Buffer.from(currentHash), Buffer.from(user.passwordHash));
     if (!validCurrent) return res.status(401).json({ status: 'error', message: 'Current password is incorrect.' });
     const callerIsAdmin = user.key === 'owner' || user.role === 'admin';
+    let previousUsername = '';
     if (newUsername && newUsername.toLowerCase() !== user.username.toLowerCase()) {
       if (!callerIsAdmin) {
         return res.status(403).json({ status: 'error', message: 'Only admin can change username.' });
@@ -802,6 +848,7 @@ app.post('/api/auth/change-password', requireAuth, async (req, res) => {
       if (taken && String(taken._id) !== String(user._id)) {
         return res.status(409).json({ status: 'error', message: 'Username is already taken.' });
       }
+      previousUsername = user.username;
       user.username = newUsername;
     }
     if (newPassword) {
@@ -822,6 +869,7 @@ app.post('/api/auth/change-password', requireAuth, async (req, res) => {
     if (typeof user.save === 'function') {
       await user.save();
     }
+    if (previousUsername) await migrateChatUsername(previousUsername, user.username);
     const role = user.role || (user.key === 'owner' ? 'admin' : 'user');
     const token = signSession(user);
     const expiresAt = Date.now() + SESSION_TTL_MS;
@@ -874,20 +922,13 @@ app.post('/api/auth/recover', async (req, res) => {
     const validPin = Boolean(expectedPinHash) && candidatePinHash.length === expectedPinHash.length &&
       crypto.timingSafeEqual(Buffer.from(candidatePinHash), Buffer.from(expectedPinHash));
     if (!validPin) {
-      const nextFails = Number(user.failedRecoveryAttempts || 0) + 1;
-      if (nextFails >= RECOVERY_MAX_ATTEMPTS) {
-        user.failedRecoveryAttempts = 0;
-        user.recoveryLockUntil = new Date(now + RECOVERY_LOCK_MS);
-        appendLoginHistory(user, 'recovery-locked', req);
-        if (typeof user.save === 'function') await user.save();
+      const attempt = await registerFailedAttempt(user, 'recovery', req);
+      if (attempt.locked) {
         return res.status(429).json({
           status: 'locked',
           message: 'Too many failed recovery attempts. Locked for 30 minutes.'
         });
       }
-      user.failedRecoveryAttempts = nextFails;
-      appendLoginHistory(user, 'recovery-failed', req);
-      if (typeof user.save === 'function') await user.save();
       return res.status(401).json({ status: 'error', message: 'Incorrect username or Recovery PIN.' });
     }
     const salt = crypto.randomBytes(16).toString('hex');
@@ -1187,6 +1228,7 @@ app.put('/api/admin/users/:id', requireAuth, requireAdmin, async (req, res) => {
     }
     const newUsername = String(req.body?.newUsername || '').trim();
     const newPassword = String(req.body?.newPassword || '').trim();
+    let previousUsername = '';
     if (!newUsername && !newPassword) {
       return res.status(400).json({ status: 'error', message: 'Provide a new username or password.' });
     }
@@ -1201,6 +1243,7 @@ app.put('/api/admin/users/:id', requireAuth, requireAdmin, async (req, res) => {
       if (taken && String(taken._id) !== String(user._id)) {
         return res.status(409).json({ status: 'error', message: 'Username is already taken.' });
       }
+      previousUsername = user.username;
       user.username = newUsername;
     }
     if (newPassword) {
@@ -1213,6 +1256,7 @@ app.put('/api/admin/users/:id', requireAuth, requireAdmin, async (req, res) => {
     if (typeof user.save === 'function') {
       await user.save();
     }
+    if (previousUsername) await migrateChatUsername(previousUsername, user.username);
     res.json({ status: 'ok', username: user.username });
   } catch (error) {
     res.status(500).json({ status: 'error', message: 'Could not update user credentials.' });
@@ -1236,6 +1280,7 @@ app.delete('/api/admin/users/:id', requireAuth, requireAdmin, async (req, res) =
       await HisaabState.deleteOne({ key: sk });
       await HisaabBackup.deleteMany({ branch: sk });
     }
+    await deleteChatForUser(user.username);
     await HisaabAuthUser.deleteOne({ _id: user._id });
     res.json({ status: 'ok' });
   } catch (error) {
@@ -1448,7 +1493,39 @@ function chatUserKey(username) {
 }
 
 function pusherChannelKey(username) {
-  return String(username || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '_');
+  /* Collision-free encoding: '_' and '.' (and any other character) map to
+     distinct escape sequences, so 'a.b' and 'a_b' never share a channel.
+     Plain [a-z0-9-] usernames are unchanged. Clients must use the same
+     encoding when subscribing (same-deploy change). */
+  return String(username || '').trim().toLowerCase().replace(/[^a-z0-9-]/g, ch =>
+    ch === '_' ? '_u' : ch === '.' ? '_d' : '_x' + ch.codePointAt(0).toString(16) + '_');
+}
+
+/* Move a user's chat history/media to their new username so history
+   follows the same person and the old username starts clean. */
+async function migrateChatUsername(oldUsername, newUsername) {
+  const oldKey = chatUserKey(oldUsername);
+  const newKey = chatUserKey(newUsername);
+  if (!oldKey || !newKey || oldKey === newKey || mongoose.connection.readyState !== 1) return;
+  await Promise.all([
+    HisaabChatMessage.updateMany({ fromKey: oldKey }, { $set: { fromKey: newKey, fromUsername: newUsername } }),
+    HisaabChatMessage.updateMany({ toKey: oldKey }, { $set: { toKey: newKey, toUsername: newUsername } }),
+    HisaabChatMediaRelay.updateMany({ fromKey: oldKey }, { $set: { fromKey: newKey, fromUsername: newUsername } }),
+    HisaabChatMediaRelay.updateMany({ toKey: oldKey }, { $set: { toKey: newKey, toUsername: newUsername } }),
+    HisaabAuthUser.updateMany({ typingTo: oldUsername }, { $set: { typingTo: newUsername } })
+  ]);
+}
+
+/* Delete a user's chat messages/media so a recreated username can never
+   inherit the previous owner's history. */
+async function deleteChatForUser(username) {
+  const key = chatUserKey(username);
+  if (!key || mongoose.connection.readyState !== 1) return;
+  await Promise.all([
+    HisaabChatMessage.deleteMany({ $or: [{ fromKey: key }, { toKey: key }] }),
+    HisaabChatMediaRelay.deleteMany({ $or: [{ fromKey: key }, { toKey: key }] }),
+    HisaabAuthUser.updateMany({ typingTo: username }, { $set: { typingTo: '', typingAt: null } })
+  ]);
 }
 
 function getPusherConfig() {

@@ -71,7 +71,7 @@
   let journalController = null;
   let khataController = null;
   /* FIX-9: PIN hash and salt fields added to state; version stays 4 */
-  let state = { journal: { date: today(), rows: [] }, version: 4, title: 'Hisaab Register', date: today(), pageNumber: 1, startSerial: 1, partySerials: Object.create(null), partyDateFilters: Object.create(null), fontSize: 16, branches: [], partyCurrencies: Object.create(null), rows: [], trash: [], lastBackupAt: null, lockedDates: [], pinCode: '', pinCodeHash: '', pinSalt: '', khatas: [], tempLedger: [] };
+  let state = { journal: { date: today(), rows: [] }, version: 4, title: 'Hisaab Register', date: today(), pageNumber: 1, startSerial: 1, partySerials: Object.create(null), partyDateFilters: Object.create(null), fontSize: 16, branches: [], partyCurrencies: Object.create(null), rows: [], trash: [], lastBackupAt: null, lockedDates: [], pinCodeHash: '', pinSalt: '', khatas: [], tempLedger: [] };
   function activePageNumber() { return (Number(state.pageNumber) || 1) + (viewPage || 0); }
   const partyCurrency = name => name && Object.hasOwn(state.partyCurrencies || {}, name) && state.partyCurrencies[name] === 'afn' ? 'afn' : 'pkr';
   function currencyTotals(rows) { const sums = { pkr: 0n, afn: 0n }, invalid = new Set(); for (const r of rows) { const c = partyCurrency(r.branch), v = integerAmount(r.pkr); if (v === null) invalid.add(c); else sums[c] += v; } return { sums, invalid }; }
@@ -207,12 +207,27 @@
     }
     /* FIX-30: prune and bound lockedDates to prevent memory growth */
     const lockedDates = Array.isArray(source.lockedDates) ? [...new Set(source.lockedDates.filter(d => typeof d === 'string' && dateValid(d)))].slice(-365) : [];
-    let pinCode = typeof source.pinCode === 'string' && /^\d{4,8}$/.test(source.pinCode) ? source.pinCode : '';
+    /* Plain pinCode from older states/backups is deliberately dropped:
+       only the salted hash (pinCodeHash/pinSalt) is carried forward, and
+       no default PIN is ever injected. */
     let pinCodeHash = typeof source.pinCodeHash === 'string' ? source.pinCodeHash : '';
     let pinSalt = typeof source.pinSalt === 'string' ? source.pinSalt : '';
-    /* FIX-10: Web-mode fallback preserved for test assertions */
-    if (isWebMode && !pinCode && !pinCodeHash) pinCode = '1234';
-    return { journal: window.HisaabJournal.normalize(source.journal, source.date || today()), version: 4, title: titleVal, date: source.date || today(), pageNumber: Number.isInteger(source.pageNumber) && source.pageNumber > 0 ? source.pageNumber : 1, startSerial, partySerials, fontSize: Number.isInteger(source.fontSize) ? Math.max(15, Math.min(22, source.fontSize === 13 ? 16 : source.fontSize)) : 16, branches: registry, partyCurrencies, partyDateFilters, rows, trash: [], lastBackupAt: typeof source.lastBackupAt === 'string' && Number.isFinite(Date.parse(source.lastBackupAt)) ? source.lastBackupAt : null, lockedDates, pinCode, pinCodeHash, pinSalt, khatas: window.HisaabKhata ? window.HisaabKhata.normalize(source.khatas || []) : (Array.isArray(source.khatas) ? source.khatas : []), tempLedger: window.HisaabKhata && typeof window.HisaabKhata.normalizeTempLedger === 'function' ? window.HisaabKhata.normalizeTempLedger(source.tempLedger || [], today()) : (Array.isArray(source.tempLedger) ? source.tempLedger : []), auth: source.auth && typeof source.auth === 'object' ? source.auth : (window.HisaabAuth ? window.HisaabAuth.getAuth() : null) };
+    /* Preserve recycle-bin entries through load/save (capped like the
+       server validator); only malformed items are dropped. */
+    const trash = [];
+    if (Array.isArray(source.trash)) {
+      for (const item of source.trash.slice(-20)) {
+        if (!item || !Number.isInteger(item.index) || item.index < 0 || !item.row || typeof item.row !== 'object') continue;
+        const row = { ...item.row };
+        for (const f of rowFields) if (typeof row[f] !== 'string' || row[f].length > 300) row[f] = '';
+        if (!['', 'bank', 'city'].includes(row.orderType)) row.orderType = '';
+        if (!dateValid(row.entryDate)) row.entryDate = source.date || today();
+        if (!registry.includes(row.branch)) row.branch = '';
+        if (typeof row.id !== 'string' || !row.id || row.id.length >= 100) row.id = uid();
+        trash.push({ index: item.index, row });
+      }
+    }
+    return { journal: window.HisaabJournal.normalize(source.journal, source.date || today()), version: 4, title: titleVal, date: source.date || today(), pageNumber: Number.isInteger(source.pageNumber) && source.pageNumber > 0 ? source.pageNumber : 1, startSerial, partySerials, fontSize: Number.isInteger(source.fontSize) ? Math.max(15, Math.min(22, source.fontSize === 13 ? 16 : source.fontSize)) : 16, branches: registry, partyCurrencies, partyDateFilters, rows, trash, lastBackupAt: typeof source.lastBackupAt === 'string' && Number.isFinite(Date.parse(source.lastBackupAt)) ? source.lastBackupAt : null, lockedDates, pinCodeHash, pinSalt, khatas: window.HisaabKhata ? window.HisaabKhata.normalize(source.khatas || []) : (Array.isArray(source.khatas) ? source.khatas : []), tempLedger: window.HisaabKhata && typeof window.HisaabKhata.normalizeTempLedger === 'function' ? window.HisaabKhata.normalizeTempLedger(source.tempLedger || [], today()) : (Array.isArray(source.tempLedger) ? source.tempLedger : []), auth: source.auth && typeof source.auth === 'object' ? source.auth : (window.HisaabAuth ? window.HisaabAuth.getAuth() : null) };
   }
   let cloudReady = !isWebMode;
   let mongoSaveTimer = null, pendingMongoSave = null;
@@ -3584,7 +3599,7 @@
       const safeFmt = v => { const n = integerAmount(v); return n !== null ? formatted(n) : (v || '0'); };
       const isAfn = partyCurrency(row.branch) === 'afn';
       const formattedPkr = safeFmt(row.pkr);
-      const toUrdu = window.amountToUrduShort || (typeof amountToUrduShort !== 'undefined' ? amountToUrduShort : null);
+      const toUrdu = window.amountToUrduFull || (typeof amountToUrduFull !== 'undefined' ? amountToUrduFull : null);
       const urduShort = toUrdu && formattedPkr && formattedPkr !== '0' && formattedPkr !== '—' ? toUrdu(formattedPkr) : '';
       const unitWord = isAfn ? 'افغانی' : 'روپے';
       const values = {
@@ -3655,7 +3670,7 @@
       const numAmt = integerAmount(rawAmt);
       const safeAmt = numAmt !== null ? formatted(numAmt) : (rawAmt || '0');
 
-      const toUrdu = window.amountToUrduShort || (typeof amountToUrduShort !== 'undefined' ? amountToUrduShort : null);
+      const toUrdu = window.amountToUrduFull || (typeof amountToUrduFull !== 'undefined' ? amountToUrduFull : null);
       const urduShort = toUrdu && safeAmt && safeAmt !== '0' && safeAmt !== '—' ? toUrdu(safeAmt) : '';
 
       const serialStr = typeof serial === 'number' || typeof serial === 'string'
