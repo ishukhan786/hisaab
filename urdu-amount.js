@@ -76,8 +76,34 @@
     return URDU_NUMBERS_1_TO_99[Number(val)] || '';
   }
 
+  /* Full amount in words for receipts/vouchers (no truncation):
+     150000 -> ایک لاکھ پچاس ہزار, 250000 -> دو لاکھ پچاس ہزار */
+  function amountToUrduFull(amount) {
+    var val = parseAmountToBigInt(amount);
+    if (val === null) return '';
+    if (val === 0n) return 'صفر';
+    var parts = [];
+    var crores = val / CRORE;
+    var rest = val % CRORE;
+    if (crores > 0n) {
+      parts.push((crores < 100n ? URDU_NUMBERS_1_TO_99[Number(crores)] : amountToUrduFull(crores)) + ' کروڑ');
+    }
+    var lakhs = rest / LAKH;
+    rest = rest % LAKH;
+    if (lakhs > 0n) parts.push(URDU_NUMBERS_1_TO_99[Number(lakhs)] + ' لاکھ');
+    var hazar = rest / HAZAR;
+    rest = rest % HAZAR;
+    if (hazar > 0n) parts.push(URDU_NUMBERS_1_TO_99[Number(hazar)] + ' ہزار');
+    var sau = rest / SAU;
+    rest = rest % SAU;
+    if (sau > 0n) parts.push(URDU_NUMBERS_1_TO_99[Number(sau)] + ' سو');
+    if (rest > 0n) parts.push(URDU_NUMBERS_1_TO_99[Number(rest)]);
+    return parts.join(' ');
+  }
+
   var api = {
     amountToUrduShort: amountToUrduShort,
+    amountToUrduFull: amountToUrduFull,
     parseAmountToBigInt: parseAmountToBigInt,
     URDU_NUMBERS_1_TO_99: URDU_NUMBERS_1_TO_99
   };
@@ -88,5 +114,6 @@
   if (typeof global !== 'undefined') {
     global.HisaabUrdu = api;
     global.amountToUrduShort = amountToUrduShort;
+    global.amountToUrduFull = amountToUrduFull;
   }
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));

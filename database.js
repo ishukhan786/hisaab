@@ -68,6 +68,8 @@ function validateRegisterRow(row, parties, ids, isTrash = false) {
 function validateState(input) {
   if (!input || typeof input !== 'object') invalid('header');
   const data = { ...input };
+  /* Never persist a plain-text app-lock PIN from older clients. */
+  delete data.pinCode;
   if (data.version !== 4 || !text(data.title,100) || !(data.date === '' || validDate(data.date))) invalid('header');
   if (!Array.isArray(data.rows) || data.rows.length > MAX_REGISTER_ROWS || !Array.isArray(data.branches) || data.branches.length > MAX_BRANCHES) invalid('register');
   const parties = new Set();

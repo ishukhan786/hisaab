@@ -379,7 +379,7 @@
 
         // Map values
         const isAfn = String(values.currency || '').includes('AFN') || String(values.currency || '').includes('افغانی');
-        const toUrdu = window.amountToUrduShort || (typeof amountToUrduShort !== 'undefined' ? amountToUrduShort : null);
+        const toUrdu = window.amountToUrduFull || (typeof amountToUrduFull !== 'undefined' ? amountToUrduFull : null);
         const rawPkr = values.pkr || '0';
         const urduShort = toUrdu && rawPkr && rawPkr !== '0' && rawPkr !== '—' ? toUrdu(rawPkr) : '';
         const isNoCurrency = Boolean(values.noCurrency);
