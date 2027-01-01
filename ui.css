@@ -12824,4 +12824,11 @@ html[data-theme="dark"] .wa-share-actions button { background: #071411; border-c
   html[data-theme="dark"] .app-shell .top-auth-btn.is-logout:hover:not(:disabled) {
     background: rgba(185, 28, 28, 0.34) !important;
   }
+
+  .app-shell .workspace-header #save-state {
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+    font-size: 11.5px !important;
+    padding: 5px 11px !important;
+  }
 }

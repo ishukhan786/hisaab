@@ -6679,3 +6679,358 @@ html[data-theme="dark"] .khata-filter-badge {
   }
 }
 
+/* ============================================================================
+   Customers Khata Directory — Organized & Refined Screen UI/UX
+   ============================================================================ */
+@media screen {
+  html body.app-shell #khata-directory-view {
+    border-radius: 16px !important;
+    overflow: hidden;
+    border: 1px solid #dbe6df !important;
+    box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04) !important;
+  }
+
+  /* 1. Header Toolbar: Title + Inline Search with Count Pill + Uniform Action Buttons */
+  html body.app-shell #khata-directory-view .khata-dir-header-card {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 14px 18px !important;
+    padding: 16px 22px !important;
+    background: linear-gradient(180deg, #ffffff 0%, #fafdfb 100%) !important;
+    border-bottom: 1px solid #e2e8f0 !important;
+  }
+
+  html body.app-shell #khata-directory-view .khata-dir-header-start {
+    display: flex !important;
+    align-items: center !important;
+    gap: 12px !important;
+    min-width: 0;
+  }
+
+  html body.app-shell #khata-directory-view .khata-dir-icon-badge {
+    width: 42px !important;
+    height: 42px !important;
+    border-radius: 11px !important;
+    background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%) !important;
+    color: #059669 !important;
+    border: 1px solid #a7f3d0 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex-shrink: 0;
+  }
+
+  html body.app-shell #khata-directory-view .khata-dir-main-title {
+    margin: 0 !important;
+    font-size: 19px !important;
+    font-weight: 800 !important;
+    color: #0f172a !important;
+    line-height: 1.3 !important;
+  }
+
+  html body.app-shell #khata-directory-view .khata-dir-main-subtitle {
+    margin: 2px 0 0 !important;
+    font-size: 12.5px !important;
+    color: #64748b !important;
+    line-height: 1.4 !important;
+  }
+
+  html body.app-shell #khata-directory-view .khata-dir-search-wrap {
+    position: relative !important;
+    flex: 1 1 280px !important;
+    max-width: 420px !important;
+    display: flex !important;
+    align-items: center !important;
+  }
+
+  html body.app-shell #khata-directory-view .khata-search-icon {
+    position: absolute !important;
+    inset-inline-start: 12px !important;
+    top: 50% !important;
+    transform: translateY(-50%) !important;
+    font-size: 14px !important;
+    opacity: 0.65 !important;
+    pointer-events: none !important;
+    z-index: 2;
+  }
+
+  html body.app-shell #khata-directory-view .khata-search-input {
+    width: 100% !important;
+    height: 40px !important;
+    padding-block: 0 !important;
+    padding-inline-start: 36px !important;
+    padding-inline-end: 84px !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 10px !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    font-size: 13px !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03) !important;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease !important;
+  }
+
+  html body.app-shell #khata-directory-view .khata-search-input:focus {
+    border-color: #10b981 !important;
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15) !important;
+    outline: none !important;
+  }
+
+  html body.app-shell #khata-directory-view .khata-search-clear {
+    position: absolute !important;
+    inset-inline-end: 72px !important;
+    top: 50% !important;
+    transform: translateY(-50%) !important;
+    width: 22px !important;
+    height: 22px !important;
+    border-radius: 999px !important;
+    border: none !important;
+    background: #e2e8f0 !important;
+    color: #475569 !important;
+    font-size: 13px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    cursor: pointer !important;
+  }
+
+  html body.app-shell #khata-directory-view .khata-search-summary {
+    position: absolute !important;
+    inset-inline-end: 8px !important;
+    top: 50% !important;
+    transform: translateY(-50%) !important;
+    margin: 0 !important;
+    padding: 2px 8px !important;
+    border-radius: 999px !important;
+    background: #f1f5f9 !important;
+    color: #475569 !important;
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    white-space: nowrap !important;
+    pointer-events: none !important;
+  }
+
+  html body.app-shell #khata-directory-view .khata-search-summary:empty {
+    display: none !important;
+  }
+
+  html body.app-shell #khata-directory-view .khata-dir-header-actions {
+    display: flex !important;
+    align-items: center !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+
+  html body.app-shell #khata-directory-view .khata-dir-header-actions button {
+    height: 40px !important;
+    padding: 0 14px !important;
+    border-radius: 10px !important;
+    font-size: 12.5px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    white-space: nowrap !important;
+  }
+
+  /* 2. KPI Summary Cards */
+  html body.app-shell #khata-directory-view .khata-dir-stats-grid .khata-stat-box {
+    transition: transform 0.16s ease, box-shadow 0.16s ease !important;
+  }
+
+  html body.app-shell #khata-directory-view .khata-dir-stats-grid .khata-stat-box:hover {
+    transform: translateY(-1px) !important;
+    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.06) !important;
+  }
+
+  html body.app-shell #khata-directory-view .khata-stat-watermark {
+    opacity: 0.24 !important;
+  }
+
+  /* 3. Filter Tabs & Sort Bar */
+  html body.app-shell #khata-directory-view .khata-dir-tabs-bar {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 10px 14px !important;
+  }
+
+  html body.app-shell #khata-directory-view .khata-dir-filter-info {
+    display: flex !important;
+    align-items: center !important;
+    flex-wrap: wrap !important;
+    gap: 10px !important;
+  }
+
+  html body.app-shell #khata-directory-view .khata-sort-wrap {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    height: 36px !important;
+    padding: 0 10px !important;
+    border-radius: 9px !important;
+    border: 1px solid #cbd5e1 !important;
+    background: #ffffff !important;
+  }
+
+  html body.app-shell #khata-directory-view .khata-sort-select {
+    border: none !important;
+    background: transparent !important;
+    padding: 0 !important;
+    height: 100% !important;
+    font-weight: 600 !important;
+    outline: none !important;
+  }
+
+  html body.app-shell #khata-directory-view .khata-dir-filter-desc {
+    font-size: 12px !important;
+    color: #64748b !important;
+    background: #f8fafc !important;
+    padding: 5px 10px !important;
+    border-radius: 999px !important;
+    border: 1px solid #e2e8f0 !important;
+  }
+
+  /* 4. Directory Table: Compact Balance + Softer Badges + Uniform Action Buttons */
+  html body.app-shell #khata-directory-view .khata-dir-table .khata-code-badge {
+    display: inline-block !important;
+    background: #f1f5f9 !important;
+    color: #065f46 !important;
+    border: 1px solid #e2e8f0 !important;
+    padding: 2px 9px !important;
+    border-radius: 6px !important;
+    font-size: 12.5px !important;
+    font-weight: 700 !important;
+  }
+
+  html body.app-shell #khata-directory-view .khata-dir-name-wrap {
+    display: flex !important;
+    align-items: center !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+
+  html body.app-shell #khata-directory-view .khata-aging-badge {
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    padding: 2px 8px !important;
+    border-radius: 999px !important;
+    line-height: 1.5 !important;
+    box-shadow: none !important;
+  }
+
+  html body.app-shell #khata-directory-view .khata-aging-badge.is-overdue-90 {
+    background: #fef2f2 !important;
+    color: #b91c1c !important;
+    border: 1px solid #fecaca !important;
+  }
+
+  html body.app-shell #khata-directory-view .khata-aging-badge.is-overdue-60,
+  html body.app-shell #khata-directory-view .khata-aging-badge.is-overdue-30 {
+    background: #fffbeb !important;
+    color: #b45309 !important;
+    border: 1px solid #fde68a !important;
+  }
+
+  html body.app-shell #khata-directory-view .khata-dir-table .dir-bal-split {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: 10px !important;
+    width: auto !important;
+  }
+
+  html body.app-shell #khata-directory-view .khata-dir-table .dir-bal-tag {
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    padding: 2px 8px !important;
+    border-radius: 6px !important;
+  }
+
+  html body.app-shell #khata-directory-view .khata-dir-table .dir-action-btns {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 6px !important;
+  }
+
+  html body.app-shell #khata-directory-view .btn-dir-wa,
+  html body.app-shell #khata-directory-view .btn-open-khata.btn-open-khata-icon {
+    width: 34px !important;
+    min-width: 34px !important;
+    height: 34px !important;
+    min-height: 34px !important;
+    border-radius: 8px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    background: #f8fafc !important;
+    border: 1px solid #e2e8f0 !important;
+    transition: all 0.15s ease !important;
+  }
+
+  html body.app-shell #khata-directory-view .btn-dir-wa:hover {
+    background: #ecfdf5 !important;
+    border-color: #6ee7b7 !important;
+    transform: translateY(-1px);
+  }
+
+  html body.app-shell #khata-directory-view .btn-open-khata.btn-open-khata-icon:hover {
+    background: #eff6ff !important;
+    border-color: #93c5fd !important;
+    color: #2563eb !important;
+    transform: translateY(-1px);
+  }
+
+  /* Dark Mode Parity */
+  html[data-theme="dark"] body.app-shell #khata-directory-view .khata-dir-icon-badge {
+    background: #132c21 !important;
+    color: #6ee7b7 !important;
+    border-color: rgba(52, 211, 153, 0.3) !important;
+  }
+  html[data-theme="dark"] body.app-shell #khata-directory-view .khata-dir-main-title {
+    color: #f0fdf4 !important;
+  }
+  html[data-theme="dark"] body.app-shell #khata-directory-view .khata-dir-main-subtitle {
+    color: #94b8a6 !important;
+  }
+  html[data-theme="dark"] body.app-shell #khata-directory-view .khata-search-input {
+    background: #0b1510 !important;
+    border-color: rgba(52, 211, 153, 0.28) !important;
+    color: #ecfdf5 !important;
+  }
+  html[data-theme="dark"] body.app-shell #khata-directory-view .khata-search-summary {
+    background: #163024 !important;
+    color: #a7f3d0 !important;
+  }
+  html[data-theme="dark"] body.app-shell #khata-directory-view .khata-sort-wrap,
+  html[data-theme="dark"] body.app-shell #khata-directory-view .khata-dir-filter-desc {
+    background: #102019 !important;
+    border-color: rgba(52, 211, 153, 0.22) !important;
+    color: #9bcbb2 !important;
+  }
+  html[data-theme="dark"] body.app-shell #khata-directory-view .khata-dir-table .khata-code-badge {
+    background: #13281e !important;
+    border-color: rgba(52, 211, 153, 0.24) !important;
+    color: #86efac !important;
+  }
+  html[data-theme="dark"] body.app-shell #khata-directory-view .khata-aging-badge.is-overdue-90 {
+    background: rgba(185, 28, 28, 0.22) !important;
+    color: #fca5a5 !important;
+    border-color: rgba(248, 113, 113, 0.35) !important;
+  }
+  html[data-theme="dark"] body.app-shell #khata-directory-view .khata-aging-badge.is-overdue-60,
+  html[data-theme="dark"] body.app-shell #khata-directory-view .khata-aging-badge.is-overdue-30 {
+    background: rgba(180, 83, 9, 0.22) !important;
+    color: #fcd34d !important;
+    border-color: rgba(251, 191, 36, 0.35) !important;
+  }
+  html[data-theme="dark"] body.app-shell #khata-directory-view .btn-dir-wa,
+  html[data-theme="dark"] body.app-shell #khata-directory-view .btn-open-khata.btn-open-khata-icon {
+    background: #12241c !important;
+    border-color: rgba(52, 211, 153, 0.22) !important;
+  }
+}
+
+
