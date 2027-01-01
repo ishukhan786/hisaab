@@ -18,10 +18,18 @@ assert.ok(serverSource.includes('HISAAB_ALLOWED_ORIGINS'), 'server.js must suppo
 console.log('  ✓ Production secret guard, CORS allow-list and default-password warning present');
 
 // A tiny runner that loads the server and reports whether startup completed.
-function loadServer(secret) {
+function loadServer(secret, extraEnv = {}) {
   return spawnSync(process.execPath, ['-e', "require('./server.js'); console.log('SERVER_LOADED')"], {
     cwd: root,
-    env: { ...process.env, NODE_ENV: 'production', VERCEL: '', HISAAB_AUTH_SECRET: secret },
+    env: {
+      ...process.env,
+      NODE_ENV: 'production',
+      VERCEL: '',
+      HISAAB_AUTH_SECRET: secret,
+      HISAAB_PASSWORD: 'strong-test-password',
+      HISAAB_RECOVERY_PIN: '9876',
+      ...extraEnv
+    },
     encoding: 'utf8'
   });
 }
@@ -29,7 +37,7 @@ function loadServer(secret) {
 // 2. Runtime: the placeholder secret must abort production startup.
 const weak = loadServer('change-this-to-a-long-random-secret');
 assert.equal(weak.status, 1, 'placeholder production secret must exit with code 1');
-assert.match(weak.stderr, /FATAL: Set HISAAB_AUTH_SECRET/, 'placeholder secret must print a clear fatal message');
+assert.match(weak.stderr, /FATAL: HISAAB_AUTH_SECRET must be set/, 'placeholder secret must print a clear fatal message');
 assert.ok(!weak.stdout.includes('SERVER_LOADED'), 'server must not finish loading with a placeholder secret');
 console.log('  ✓ Placeholder production secret aborts startup with a clear message');
 
