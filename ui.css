@@ -12746,3 +12746,82 @@ html[data-theme="dark"] .wa-share-actions button { background: #071411; border-c
 .summary-export-btns .btn-share-any:hover:not(:disabled) {
   background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%) !important;
 }
+
+/* Top Bar User Badge & Login/Logout Controls */
+@media screen {
+  .app-shell .top-auth-bar {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px;
+    border-radius: 12px;
+    background: #eef6f1;
+    border: 1px solid #cce0d5;
+    flex-shrink: 0;
+  }
+  .app-shell .top-user-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 34px;
+    padding: 0 10px;
+    border: none;
+    border-radius: 9px;
+    background: #ffffff;
+    color: #0d3d2c;
+    font: 700 12px/1 system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
+    white-space: nowrap;
+    max-width: 210px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+    box-shadow: 0 1px 2px rgba(13, 61, 44, 0.06);
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+  .app-shell .top-user-badge:hover {
+    background: #f5fbf8;
+  }
+  .app-shell .top-auth-btn {
+    height: 34px;
+    padding: 0 12px !important;
+    border-radius: 9px !important;
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    white-space: nowrap;
+    background: #059669 !important;
+    color: #ffffff !important;
+    border: 1px solid #047857 !important;
+  }
+  .app-shell .top-auth-btn:hover:not(:disabled) {
+    background: #047857 !important;
+  }
+  .app-shell .top-auth-btn.is-logout {
+    background: #fef2f2 !important;
+    color: #b91c1c !important;
+    border-color: #fecaca !important;
+  }
+  .app-shell .top-auth-btn.is-logout:hover:not(:disabled) {
+    background: #fee2e2 !important;
+    border-color: #fca5a5 !important;
+  }
+
+  html[data-theme="dark"] .app-shell .top-auth-bar {
+    background: #102019;
+    border-color: #244032;
+  }
+  html[data-theme="dark"] .app-shell .top-user-badge {
+    background: #162b22;
+    color: #d1fae5;
+  }
+  html[data-theme="dark"] .app-shell .top-user-badge:hover {
+    background: #1c362b;
+  }
+  html[data-theme="dark"] .app-shell .top-auth-btn.is-logout {
+    background: rgba(185, 28, 28, 0.2) !important;
+    color: #fca5a5 !important;
+    border-color: rgba(248, 113, 113, 0.35) !important;
+  }
+  html[data-theme="dark"] .app-shell .top-auth-btn.is-logout:hover:not(:disabled) {
+    background: rgba(185, 28, 28, 0.34) !important;
+  }
+}

@@ -2249,4 +2249,27 @@
     border-color: #1f473c !important;
     color: #e2e8f0 !important;
   }
+  .m-user-id {
+    display: inline-block;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #047857;
+    background: rgba(16, 185, 129, 0.14);
+    padding: 1px 6px;
+    border-radius: 999px;
+    max-width: 96px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  html[data-theme="dark"] .m-user-id {
+    color: #6ee7b7;
+    background: rgba(16, 185, 129, 0.22);
+  }
+  .m-auth-btn.is-logout {
+    color: #dc2626 !important;
+  }
+  html[data-theme="dark"] .m-auth-btn.is-logout {
+    color: #fca5a5 !important;
+  }
 }

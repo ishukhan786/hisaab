@@ -148,7 +148,7 @@
   const header=document.querySelector('.top-nav');
   const first=document.createElement('div');first.className='workspace-header';
   const tools=document.createElement('div');tools.className='workspace-tools';
-  first.append(...[document.querySelector('.brand-mini'),document.querySelector('.workspace-nav'),document.querySelector('#theme-toggle'),document.querySelector('#backup-error-pill'),document.querySelector('#save-state')].filter(Boolean));
+  first.append(...[document.querySelector('.brand-mini'),document.querySelector('.workspace-nav'),document.querySelector('#theme-toggle'),document.querySelector('#top-auth-bar'),document.querySelector('#backup-error-pill'),document.querySelector('#save-state')].filter(Boolean));
   tools.append(document.querySelector('.top-nav-start'),document.querySelector('.top-nav-center'),document.querySelector('.top-nav-end'));
   header.append(first,tools);
   const serialField=document.querySelector('.top-serial-field');

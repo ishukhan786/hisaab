@@ -78,6 +78,83 @@
   let sessionUnlocked = false;
   let currentUserRole = null;
   let currentViewAs = null;
+  let currentUserInfo = null;
+
+  function formatUserBadgeLabel(info) {
+    if (!info || !info.username) return '';
+    const uname = String(info.username).trim();
+    const dname = String(info.displayName || '').trim();
+    if (dname && dname.toLowerCase() !== uname.toLowerCase()) {
+      return `${dname} (@${uname})`;
+    }
+    return `@${uname}`;
+  }
+
+  function updateTopAuthBar() {
+    const isWeb = window.location.protocol.startsWith('http');
+    const badge = $('top-user-badge');
+    const authBtn = $('top-auth-btn');
+    const mUserId = $('m-user-id');
+    const mAuthBtn = $('m-auth-btn');
+    const mAuthIcon = $('m-auth-icon');
+
+    if (sessionUnlocked) {
+      const fallbackUser = getStoredAuth()?.username || 'admin';
+      const info = currentUserInfo && currentUserInfo.username
+        ? currentUserInfo
+        : { username: fallbackUser, displayName: fallbackUser, role: currentUserRole || 'user' };
+      const label = formatUserBadgeLabel(info);
+
+      if (badge) {
+        badge.textContent = `👤 ${label}`;
+        badge.title = `لاگ ان یوزر: ${label}`;
+        badge.classList.add('is-authenticated');
+      }
+      if (authBtn) {
+        authBtn.textContent = isWeb ? '🚪 لاگ آؤٹ' : '🔒 لاک';
+        authBtn.title = isWeb ? 'لاگ آؤٹ کریں' : 'ایپ لاک کریں';
+        authBtn.setAttribute('aria-label', authBtn.title);
+        authBtn.dataset.authAction = 'logout';
+        authBtn.classList.add('is-logout');
+      }
+      if (mUserId) {
+        mUserId.textContent = `@${info.username}`;
+        mUserId.hidden = false;
+      }
+      if (mAuthBtn) {
+        const title = isWeb ? 'لاگ آؤٹ (Logout)' : 'ایپ لاک کریں';
+        mAuthBtn.title = title;
+        mAuthBtn.setAttribute('aria-label', title);
+        mAuthBtn.dataset.authAction = 'logout';
+        mAuthBtn.classList.add('is-logout');
+      }
+      if (mAuthIcon) mAuthIcon.textContent = isWeb ? '🚪' : '🔒';
+    } else {
+      if (badge) {
+        badge.textContent = '👤 لاگ ان نہیں';
+        badge.title = 'ابھی کوئی یوزر لاگ ان نہیں';
+        badge.classList.remove('is-authenticated');
+      }
+      if (authBtn) {
+        authBtn.textContent = '🔑 لاگ ان';
+        authBtn.title = 'لاگ ان کریں';
+        authBtn.setAttribute('aria-label', 'لاگ ان کریں');
+        authBtn.dataset.authAction = 'login';
+        authBtn.classList.remove('is-logout');
+      }
+      if (mUserId) {
+        mUserId.textContent = '';
+        mUserId.hidden = true;
+      }
+      if (mAuthBtn) {
+        mAuthBtn.title = 'لاگ ان (Login)';
+        mAuthBtn.setAttribute('aria-label', 'لاگ ان');
+        mAuthBtn.dataset.authAction = 'login';
+        mAuthBtn.classList.remove('is-logout');
+      }
+      if (mAuthIcon) mAuthIcon.textContent = '🔑';
+    }
+  }
   function updateAdminUiVisibility() {
     const showAdmin = window.location.protocol.startsWith('http') && currentUserRole === 'admin';
     if ($('admin-users-btn')) $('admin-users-btn').hidden = !showAdmin;
@@ -146,7 +223,9 @@
     sessionUnlocked = false;
     currentUserRole = null;
     currentViewAs = null;
+    currentUserInfo = null;
     updateAdminUiVisibility();
+    updateTopAuthBar();
     if (inactivityTimer) clearTimeout(inactivityTimer);
 
     if (wasUnlocked && window.location.protocol.startsWith('http')) {
@@ -214,6 +293,7 @@
     });
 
     // Let the app shell re-measure layout-dependent values now that it is visible.
+    updateTopAuthBar();
     window.dispatchEvent(new Event('hisaab:unlocked'));
 
     resetInactivity();
@@ -285,6 +365,7 @@
       if (typeof window.HisaabSave === 'function') window.HisaabSave();
     }
 
+    currentUserInfo = { username, displayName: username, role: 'admin' };
     unlockApp();
     return { success: true, auth: authData };
   }
@@ -333,6 +414,11 @@
           saveStoredAuth(auth);
         }
         currentUserRole = result.role || 'user';
+        currentUserInfo = {
+          username: result.username || username,
+          displayName: result.displayName || result.username || username,
+          role: currentUserRole
+        };
         updateAdminUiVisibility();
         unlockApp();
         return { success: true };
@@ -403,6 +489,11 @@
         if (typeof window.HisaabSave === 'function') window.HisaabSave();
       }
     }
+    currentUserInfo = {
+      username: activeAuth.username || username,
+      displayName: activeAuth.username || username,
+      role: 'admin'
+    };
     unlockApp();
     return { success: true };
   }
@@ -570,6 +661,24 @@
 
     $('lock-app-now-btn')?.addEventListener('click', () => {
       lockApp(window.location.protocol.startsWith('http') ? 'You have been logged out.' : 'App locked by user.');
+    });
+
+    function handleTopAuthAction() {
+      if (sessionUnlocked) {
+        lockApp(window.location.protocol.startsWith('http') ? 'You have been logged out.' : 'App locked by user.');
+      } else {
+        lockApp('Enter your credentials to continue');
+      }
+    }
+
+    $('top-auth-btn')?.addEventListener('click', handleTopAuthAction);
+    $('m-auth-btn')?.addEventListener('click', handleTopAuthAction);
+    $('top-user-badge')?.addEventListener('click', () => {
+      if (sessionUnlocked) {
+        $('account-settings-btn')?.click();
+      } else {
+        lockApp('Enter your credentials to continue');
+      }
     });
 
     async function loadLoginHistory() {
@@ -946,6 +1055,10 @@
               if (typeof window.HisaabSave === 'function') window.HisaabSave();
             }
           }
+          if (newUsername && currentUserInfo) {
+            currentUserInfo.username = newUsername;
+            updateTopAuthBar();
+          }
           if (msgEl) { msgEl.className = 'pin-msg success'; msgEl.textContent = '✓ Account settings saved successfully!'; }
           setTimeout(() => $('account-settings-dialog')?.close(), 1500);
         } catch (_) {
@@ -1034,6 +1147,11 @@
             }
             currentUserRole = data.role || 'user';
             currentViewAs = data.viewAs || null;
+            currentUserInfo = {
+              username: data.username || getStoredAuth()?.username || 'admin',
+              displayName: data.displayName || data.username || getStoredAuth()?.username || 'admin',
+              role: currentUserRole
+            };
             updateAdminUiVisibility();
             unlockApp();
           }

@@ -37,6 +37,7 @@
       <div class="m-top-brand-text">
         <strong lang="en">Hisaab</strong>
         <span id="m-save-dot" class="m-save-dot" title="محفوظ ہے" aria-hidden="true"></span>
+        <span id="m-user-id" class="m-user-id" dir="ltr" hidden></span>
       </div>
     </div>
     <button id="m-date-pill" type="button" class="m-date-pill" aria-label="تاریخ منتخب کریں">
@@ -52,6 +53,9 @@
       </button>
       <button id="m-theme-btn" type="button" class="m-icon-btn" aria-label="تھیم تبدیل کریں">
         <span id="m-theme-icon" aria-hidden="true">🌙</span>
+      </button>
+      <button id="m-auth-btn" type="button" class="m-icon-btn m-auth-btn" aria-label="لاگ ان" title="لاگ ان">
+        <span id="m-auth-icon" aria-hidden="true">🔑</span>
       </button>
     </div>
   </header>
@@ -136,6 +140,11 @@
       <button id="theme-toggle" class="btn-nav btn-theme-toggle" type="button" title="نائٹ موڈ تبدیل کریں (Alt+T)" aria-label="نائٹ موڈ تبدیل کریں">
         <span aria-hidden="true">🌙</span>
       </button>
+
+      <div id="top-auth-bar" class="top-auth-bar no-print" aria-label="صارف سیشن">
+        <button id="top-user-badge" type="button" class="top-user-badge" title="لاگ ان اکاؤنٹ کی تفصیل" dir="ltr">👤 لاگ ان نہیں</button>
+        <button id="top-auth-btn" type="button" class="btn-nav top-auth-btn" title="لاگ ان کریں">🔑 لاگ ان</button>
+      </div>
 
       <details class="more-menu">
         <summary class="btn-nav" title="مزید آپشنز">مزید ▾</summary>
